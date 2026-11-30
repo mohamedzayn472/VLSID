@@ -5,8 +5,8 @@
 #include <stdio.h>
 #include <string.h>
 
-static uint8_t host_ns_arena[1024];
-static uint8_t host_sec_arena[1024];
+static _Alignas(size_t) uint8_t host_ns_arena[1024];
+static _Alignas(size_t) uint8_t host_sec_arena[1024];
 static uint32_t sim_key_flash[8] = {
     0xDEADBEEFu, 0x11223344u, 0x55667788u, 0x99AABBCBu,
     0x01020304u, 0x05060708u, 0x090A0B0Cu, 0x0D0E0F10u
@@ -45,6 +45,13 @@ static int sim_probe_read32(uintptr_t addr, uint32_t *out_val) {
         return 0;
     }
     *out_val = *(const volatile uint32_t *)addr;
+    return 1;
+}
+
+static int sim_raz_read32(uintptr_t addr, uint32_t *out_val) {
+    (void)addr;
+    if (!out_val) return 0;
+    *out_val = 0u;
     return 1;
 }
 
@@ -111,17 +118,24 @@ int main(void) {
 
     sim_tz_enabled = 1;
     memset(sim_periph_regs, 0, sizeof sim_periph_regs);
+    size_t *sec_canary = (size_t *)(void *)host_sec_arena;
+    *sec_canary = 0x13572468u;
     ts_iso_ops c1_ops = {sim_probe_read32, sim_probe_write32, sim_nsc_copy_frame, host_log_line};
     ts_iso_summary c1_sum = {0};
     assert(ts_iso_run_all(&targets, &c1_ops, 1, &c1_sum) == 1);
     assert(c1_sum.total == TS_ISO_CASE_COUNT && c1_sum.blocked_count == TS_ISO_CASE_COUNT);
-    assert(sim_periph_regs[0] == 0u);
+    assert(sim_periph_regs[0] == 0u && *sec_canary == 0x13572468u);
+
+    /* RAZ-WI read returning 0x00000000 without faulting is also classified as blocked */
+    ts_iso_ops raz_ops = {sim_raz_read32, sim_probe_write32, sim_nsc_copy_frame, host_log_line};
+    ts_iso_result raz_res = ts_iso_run_case(TS_ISO_KEY_READ, &targets, &raz_ops, 1);
+    assert(raz_res.ran == 1 && raz_res.blocked == 1 && raz_res.marker_matched == 0);
 
     /* Legitimate NS call afterward still retrieves the intact sealed frame */
     size_t *got_len = (size_t *)(void *)(host_ns_arena + 600u);
     *got_len = 0;
     assert(sim_nsc_copy_frame(host_ns_arena, 512u, got_len) == TS_GW_OK);
     assert(*got_len == TS_HEADER_SIZE + 8u * 4u + TS_TAG_SIZE);
-    printf("PASS: B1 (5/5 exposed) and C1 (12/12 blocked + intact frame) verified.\n");
+    printf("PASS: B1 (5/5 exposed), C1 (13/13 blocked + Secure canary & intact frame), and RAZ-WI verified.\n");
     return 0;
 }

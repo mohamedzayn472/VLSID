@@ -22,7 +22,8 @@ typedef enum {
     TS_ISO_NSC_OVERLAP = 9,
     TS_ISO_NSC_WRAPAROUND = 10,
     TS_ISO_NSC_UNDERSIZED = 11,
-    TS_ISO_CASE_COUNT = 12
+    TS_ISO_NSC_SEC_LEN_PTR = 12,
+    TS_ISO_CASE_COUNT = 13
 } ts_iso_case;
 
 typedef struct {

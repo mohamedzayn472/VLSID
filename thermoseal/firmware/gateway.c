@@ -64,7 +64,8 @@ ts_gw_status ts_gw_copy_frame(ts_gateway *gw, uint8_t *ns_out, size_t capacity,
                               size_t *ns_out_len) {
     if (!gw || !gw->capture.ready || !gw->ns_check) return TS_GW_ERR_STATE;
     if (gw->busy) return TS_GW_ERR_BUSY;
-    if (!range_valid(gw, ns_out_len, sizeof *ns_out_len, 1)) {
+    if (((uintptr_t)ns_out_len % sizeof *ns_out_len) != 0 ||
+        !range_valid(gw, ns_out_len, sizeof *ns_out_len, 1)) {
         return TS_GW_ERR_BAD_PTR;
     }
     *ns_out_len = 0;

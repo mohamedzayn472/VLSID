@@ -90,6 +90,13 @@ def run(work, output):
                     str(ROOT / "firmware/hmac_sha256.c"), str(ROOT / "firmware/gateway.c"),
                     str(ROOT / "host/check_firmware.c"), "-lm", "-o", str(firmware_test)],
                    env=compiler_env, check=True)
+    isolation_test = work / ("isolation-check.exe" if os.name == "nt" else "isolation-check")
+    subprocess.run([cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                    str(ROOT / "firmware/window.c"), str(ROOT / "firmware/capture.c"),
+                    str(ROOT / "firmware/hmac_sha256.c"), str(ROOT / "firmware/gateway.c"),
+                    str(ROOT / "isolation/isolation_test.c"), str(ROOT / "isolation/check_isolation.c"),
+                    "-lm", "-o", str(isolation_test)],
+                   env=compiler_env, check=True)
     inputs = [samples(name, baseline, 8200 + i) for i, (name, baseline) in enumerate(CASES)]
     data = run_fixture(exe, compiler_env, inputs)
     db = work / "freshness.sqlite"
@@ -111,6 +118,9 @@ def run(work, output):
     ref_normal_path = work / "normal_ref.bin"
     ref_normal_path.write_bytes(frames[0])
     subprocess.run([str(firmware_test), str(ref_normal_path)], env=compiler_env, check=True)
+    iso_run = subprocess.run([str(isolation_test)], capture_output=True, text=True, env=compiler_env, check=True)
+    require("PASS: B1 (5/5 exposed), C1 (13/13 blocked + Secure canary & intact frame), and RAZ-WI verified." in iso_run.stdout,
+            "isolation harness summary")
     require(normal["sha256"] == "ecf8958bcc905625a316afd60e14a9b2acafb81f7855f23f1b2de566ae93dbea",
             "version 1 reference frame digest")
     require(abs(normal["baseline_mohm"] / 1000 - 10000) < 10 and
@@ -151,8 +161,8 @@ def run(work, output):
     verify(signed(fresh), PUBLIC_FIXTURE_KEY, 1, db, synthetic=True)
     expect_rejection(frame, PUBLIC_FIXTURE_KEY, db, "stale")
     print("PASS: native C build, nine synthetic windows, feature and fault checks, "
-          "wire agreement, C RFC 4231 HMAC, CMSE gateway bounds, invalid input, "
-          "restart freshness and reboot ordering.")
+          "wire agreement, C RFC 4231 HMAC, CMSE gateway bounds, C1/B1 isolation harness, "
+          "invalid input, restart freshness and reboot ordering.")
     if output:
         output.mkdir(parents=True, exist_ok=False)
         for (name, _), record in zip(CASES, frames):

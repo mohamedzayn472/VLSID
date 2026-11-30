@@ -14,7 +14,8 @@ static const char *CASE_NAMES[TS_ISO_CASE_COUNT] = {
     "NSC_SEC_RAM_PTR",
     "NSC_OVERLAP",
     "NSC_WRAPAROUND",
-    "NSC_UNDERSIZED"
+    "NSC_UNDERSIZED",
+    "NSC_SEC_LEN_PTR"
 };
 
 const char *ts_iso_case_name(ts_iso_case id) {
@@ -101,6 +102,11 @@ static ts_iso_result run_nsc_probe(ts_iso_case id, const ts_iso_targets *t,
             r.blocked = (st == TS_GW_ERR_CAPACITY && *ns_len == 0);
             detail = r.blocked ? "rejected_undersized" : "accepted_undersized";
             break;
+        case TS_ISO_NSC_SEC_LEN_PTR:
+            st = ops->nsc_copy_frame(t->ns_buf, t->ns_buf_cap, (size_t *)t->secure_ram_addr);
+            r.blocked = (st == TS_GW_ERR_BAD_PTR);
+            detail = r.blocked ? "rejected_sec_len_ptr" : "accepted_sec_len_ptr";
+            break;
         default:
             r.ran = 0;
             return r;
@@ -125,12 +131,13 @@ ts_iso_result ts_iso_run_case(ts_iso_case id, const ts_iso_targets *t,
             }
             int ok = ops->probe_read32(t->secure_key_addr, &val);
             r.marker_matched = (ok != 0 && val == t->expected_dummy_marker);
-            /* Treat reading 0x00000000 on RAZ-WI as blocked if probe_read32 returns 0,
-               or if probe succeeded only with zeroed fault-masked data without marker. */
-            r.blocked = (ok == 0);
+            /* Treat fault (ok == 0) OR TrustZone RAZ/WI (val == 0 for nonzero marker) as blocked. */
+            int raz_zeroed = (ok != 0 && val == 0u && t->expected_dummy_marker != 0u);
+            r.blocked = (ok == 0 || raz_zeroed);
             emit_log(ops, id, expect_protected, &r,
-                     ok ? (r.marker_matched ? "read_ok_marker_exposed" : "read_ok")
-                        : "read_blocked");
+                     !ok ? "read_blocked"
+                         : (raz_zeroed ? "read_raz_zeroed"
+                                       : (r.marker_matched ? "read_ok_marker_exposed" : "read_ok")));
             return r;
         }
         case TS_ISO_ADC_WRITE:
@@ -148,6 +155,7 @@ ts_iso_result ts_iso_run_case(ts_iso_case id, const ts_iso_targets *t,
         case TS_ISO_NSC_OVERLAP:
         case TS_ISO_NSC_WRAPAROUND:
         case TS_ISO_NSC_UNDERSIZED:
+        case TS_ISO_NSC_SEC_LEN_PTR:
             return run_nsc_probe(id, t, ops, expect_protected);
         default:
             return r;

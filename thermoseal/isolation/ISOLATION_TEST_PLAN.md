@@ -8,9 +8,10 @@
 
 ## 1. Host Pre-Check (Already Passing)
 
-Run from workspace root (`VLSID`):
+`.\thermoseal\check.ps1` compiles and executes `check_isolation.c` automatically. To run it standalone from workspace root (`VLSID`):
 
 ```powershell
+$env:PATH = "C:\msys64\ucrt64\bin;" + $env:PATH
 gcc -std=c11 -O2 -Wall -Wextra -Werror thermoseal/firmware/window.c thermoseal/firmware/capture.c thermoseal/firmware/hmac_sha256.c thermoseal/firmware/gateway.c thermoseal/isolation/isolation_test.c thermoseal/isolation/check_isolation.c -lm -o $env:TEMP\check_isolation.exe
 & $env:TEMP\check_isolation.exe
 ```
@@ -34,7 +35,7 @@ gcc -std=c11 -O2 -Wall -Wextra -Werror thermoseal/firmware/window.c thermoseal/f
    - `targets.secure_ram_addr` = address of `ts_gateway` / `last_frame` from the Secure `.map` file.
    - `targets.adc_reg_addr`, `dac_reg_addr`, `gpt_reg_addr`, `pfs_reg_addr` = exact Secure-attributed peripheral register addresses from FSP CMSIS headers (verify exact register names in FSP/CMSIS `R7FA6E2BB3CFM` header; do not guess).
    - `ops.nsc_copy_frame` = thin wrapper calling the real NSC veneer for `ts_gw_copy_frame`.
-2. **Run NSC pointer/capacity cases (`5..11`) first:** These return `TS_GW_ERR_BAD_PTR` / `TS_GW_ERR_CAPACITY` cleanly without faulting the Non-secure CPU. Verify `ts_gw_copy_frame` still succeeds afterward on a valid NS buffer.
+2. **Run NSC pointer/capacity cases (`5..12`) first:** These return `TS_GW_ERR_BAD_PTR` / `TS_GW_ERR_CAPACITY` cleanly without faulting the Non-secure CPU (including `TS_ISO_NSC_SEC_LEN_PTR` checking that `ns_out_len` cannot point into Secure RAM). Verify `ts_gw_copy_frame` still succeeds afterward on a valid NS buffer.
 3. **Run direct fault cases (`0..4`) one at a time** (because an illegal Secure access from Non-secure triggers `SecureFault` / `BusFault` or RAZ/WI depending on RA6E2 IDAU/SAU/bus bridge):
    - Configure a Non-secure fault handler (or J-Link debugger halt) to print `SCB->CFSR` (`BFSR`/`MMFSR`), `SCB->HFSR`, and `SAU->SFSR` / `SAU->SFAR` if visible, then reset/step to the next case.
    - Record for each of `KEY_READ`, `ADC_WRITE`, `DAC_WRITE`, `GPT_WRITE`, `PFS_WRITE` whether hardware raised a fault or returned RAZ/WI (read-as-zero / write-ignored).

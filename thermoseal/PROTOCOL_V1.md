@@ -66,7 +66,7 @@ All multi-byte integers are unsigned little-endian (`<`), with zero struct paddi
 - **Sample `[0]`:** `drive = 1200`, `adc = 600` (`R ≈ 10000 Ω`); **Sample `[8]`:** `drive = 3500`, `adc = 1749` (self-heating onset).
 - **Portable C `ts_analyze()` output:** `baseline_mohm = 10000291` (`10000.291 Ω`), `gain_mohm_per_mw = 401487` (`401.487 Ω/mW`), `tau_ms = 4000` (`4.000 s`), `flags = 0x41` (`probe | synthetic`).
 - **Header bytes (`0..39`):**
-  `54 53 57 31 01 41 60 00  01 00 00 00 01 00 00 00  01 00 00 00 01 00 00 00  20 a1 07 00 83 99 98 00  4f 20 06 00 a0 0f 00 00`
+  `54 53 57 31 01 41 60 00  01 00 00 00 01 00 00 00  01 00 00 00 01 00 00 00  20 a1 07 00 a3 97 98 00  4f 20 06 00 a0 0f 00 00`
 - **Public fixture key:** `0x00, 0x01, ..., 0x1f` (disposable test key only; rejected by `verifier.py` unless `--synthetic` is passed).
 - **Signed frame SHA-256:** `ecf8958bcc905625a316afd60e14a9b2acafb81f7855f23f1b2de566ae93dbea` (verified identically in both Python `preflight.py` and C `check_firmware.c` via `ts_sha256` + `ts_hmac_sha256`).
 

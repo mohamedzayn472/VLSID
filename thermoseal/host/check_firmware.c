@@ -6,8 +6,8 @@
 #include <stdio.h>
 #include <string.h>
 
-static uint8_t ns_arena[1024];
-static uint8_t sec_arena[1024];
+static _Alignas(size_t) uint8_t ns_arena[1024];
+static _Alignas(size_t) uint8_t sec_arena[1024];
 static const uint8_t FIXTURE_KEY[32] = {
     0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,
     16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31
@@ -239,9 +239,11 @@ static void test_gateway_and_reference(const char *normal_bin_path) {
     size_t expected_len = TS_HEADER_SIZE + 96u * 4u + TS_TAG_SIZE;
     assert(ts_gw_pending_length(&gw) == expected_len);
 
-    /* Reject Secure/invalid/overlapping/wraparound NS pointers */
+    /* Reject Secure/invalid/misaligned/overlapping/wraparound NS pointers */
     size_t sec_len = 999;
+    size_t *misaligned_len = (size_t *)(void *)(ns_arena + 601);
     assert(ts_gw_copy_frame(&gw, ns_buf, 512, NULL) == TS_GW_ERR_BAD_PTR);
+    assert(ts_gw_copy_frame(&gw, ns_buf, 512, misaligned_len) == TS_GW_ERR_BAD_PTR);
     assert(ts_gw_copy_frame(&gw, ns_buf, 512, &sec_len) == TS_GW_ERR_BAD_PTR && sec_len == 999);
     assert(ts_gw_copy_frame(&gw, sec_arena, 512, ns_len) == TS_GW_ERR_BAD_PTR && *ns_len == 0);
     assert(ts_gw_copy_frame(&gw, NULL, 512, ns_len) == TS_GW_ERR_BAD_PTR);

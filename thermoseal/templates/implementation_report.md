@@ -2,7 +2,7 @@
 
 Working report for the accepted VLSID 2027 implementation. Transfer the sections below into the committee’s template when it arrives. Use the registered author order and actual contributions.
 
-**Current Stage (Pre-Hardware Handoff — 2026-11-30):** All host-tested portable C firmware (`window.c`, `capture.c`, `hmac_sha256.c`, `gateway.c`), Python verifier/identity tooling, wire protocol (`PROTOCOL_V1.md`), defensive TrustZone review (`SECURITY_REVIEW.md`), and schematic-verified board pinout (`BOARD_HANDOFF.md`) are complete and passing natively. Physical board measurements, target FSP 6.1.0 project generation, NTC part/lot identification, PCB revision, and team role assignments (`F/H/V/D`) remain **pending**.
+**Current Stage (2026-11-30):** Host-tested portable C firmware (`window.c`, `capture.c`, `hmac_sha256.c`, `gateway.c`), Python verifier/identity tooling, Role `D` `C1`/`B1` Non-secure isolation harness (`isolation/isolation_test.c`), wire protocol (`PROTOCOL_V1.md`), defensive TrustZone review (`SECURITY_REVIEW.md`), and schematic-verified board pinout (`BOARD_HANDOFF.md`) are complete and passing natively. On hardware, **LED Blinky** passed on `BGK-RA6E2`; paired TrustZone S+NS builds, `SSD` `0x08000000` TRNG key provisioning (with PC-programmed fallback), `6 Dec` identity-gated pilot (`>= 3` sensors × `>= 20` cycles + reseat + socket swap), fridge `Temp 2` (sensor + cable only, bagged with desiccant), NTC part/lot labels, PCB revision, and team member names (`F/H/V/D`) remain **pending/in-progress** (`E3` deferred until after the `10 Dec` minimum demo).
 
 ## Summary
 
