@@ -1,0 +1,11 @@
+item,required_for,qty_target,status,part_or_rating_to_confirm,source_or_lab,lot_or_asset_id,qty_verified,actual_cost_INR
+BGK-RA6E2 QuickConnect Beginner’s Kit V2.0,board integration,1,team confirmed (PCB revision pending),QC-BEKITPOC2Z / R7FA6E2BB3CFM (Y1 24 MHz DNF; Y2 32.768 kHz fitted; LED1 P104 alarm),team in hand,PCB rev pending,1,
+Same-part NTC beads,identity study,8,team has thermistors (part & lot pending),record exact manufacturer part code and two lot labels (N01-N08),team in hand,lot pending,,
+Precision divider resistor,first probe,1 plus spare,check lab,match near nominal NTC R25 (1% or 0.1%; verify DAC >= 5 kOhm load limit),lab store / pending,,,
+Micro USB B data cable and PC,board build & J-Link OB VCOM/SWD,1 set,check lab,data-capable Micro-USB B for J8 (provides SWD + P411/P410 UART VCOM via U3),lab / team,,,
+Breadboard leads and socket,repeatable remounting,1 set,check lab,short leads + reproducible socket on PMOD2 pin 10 (P014/DA0) and J6 pin 1 (P000/AN000),lab / team,,,
+Multimeter and two-channel scope,first trace,1 each,borrow,record meter accuracy and scope probe capacitance (< 50 pF DAC load limit),college lab,,,
+Ambient reference and enclosure,second temperature,1 set,borrow,record calibrated range and chamber stabilization time (HS4001 PMOD optional cross-check),college lab,,,
+3.3 V USB UART adapter,PC capture (optional),1 if required,conditional (J-Link OB U3 already bridges P411/P410 VCOM on J8),confirm virtual COM port works when J-Flash/e2studio is closed; note E46/E47 bridge to PMOD2,lab / pending,,,
+Fixed resistor and series resistance box and disconnect link,health and passive controls (E1/B3),1 set,borrow,measure exact resistance values with DMM before logging runs,college lab,,,
+Buffer and decoupling,drive revision,as needed,conditional,3.3 V rail-to-rail op-amp + decoupling only if DAC headroom or settling fails bench Check 2,pending pilot,,,

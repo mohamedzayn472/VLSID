@@ -1,0 +1,25 @@
+{
+  "origin": "synthetic",
+  "disclaimer": "Software pipeline verification only; enlarged 400 Ohm/mW synthetic gain provides no physical separation evidence.",
+  "clean_1000_windows": {
+    "windows": 1000,
+    "false_alarms": 11,
+    "false_alarm_rate": 0.011
+  },
+  "series_drift_10ohm_per_step": {
+    "onset_window": 11,
+    "cusum_detect_window": 14,
+    "fixed_50ohm_detect_window": 16,
+    "fixed_100ohm_detect_window": 20
+  },
+  "identity_gated_cusum_check": {
+    "clean_history_impostor_id_mismatch": true,
+    "clean_history_impostor_drift": false,
+    "clean_history_recovery_drift_latched": false,
+    "clean_control_recovery_drift_latched": false,
+    "prior_drift_impostor_id_mismatch": true,
+    "prior_drift_impostor_drift": false,
+    "prior_drift_preserved_on_recovery": true,
+    "note": "assess() in firmware/window.c returns on TS_ID_MISMATCH before updating CUSUM, preventing impostor poisoning while preserving genuine prior drift."
+  }
+}

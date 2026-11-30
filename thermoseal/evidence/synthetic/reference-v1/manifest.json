@@ -1,0 +1,191 @@
+{
+  "origin": "synthetic",
+  "compiler": "gcc.EXE (Rev3, Built by MSYS2 project) 16.2.0",
+  "seed_first": 8200,
+  "model": "first-order toy, deliberately enlarged thermal gain",
+  "windows": [
+    {
+      "origin": "synthetic",
+      "device": 1,
+      "boot": 1,
+      "sequence": 1,
+      "challenge": 1,
+      "interval_us": 500000,
+      "baseline_mohm": 10000291,
+      "gain_mohm_per_mw": 401487,
+      "tau_ms": 4000,
+      "flags": [
+        "probe",
+        "synthetic"
+      ],
+      "sample_count": 96,
+      "sha256": "ecf8958bcc905625a316afd60e14a9b2acafb81f7855f23f1b2de566ae93dbea",
+      "fixture": "normal"
+    },
+    {
+      "origin": "synthetic",
+      "device": 1,
+      "boot": 1,
+      "sequence": 2,
+      "challenge": 2,
+      "interval_us": 500000,
+      "baseline_mohm": 10001332,
+      "gain_mohm_per_mw": 407076,
+      "tau_ms": 4000,
+      "flags": [
+        "probe",
+        "synthetic"
+      ],
+      "sample_count": 96,
+      "sha256": "038c947f6508c81ecb1fe37065d33dfb2d1cce1ba9bd61977b2e12f3835b5cad",
+      "fixture": "jitter"
+    },
+    {
+      "origin": "synthetic",
+      "device": 1,
+      "boot": 1,
+      "sequence": 3,
+      "challenge": 3,
+      "interval_us": 500000,
+      "baseline_mohm": 10019697,
+      "gain_mohm_per_mw": 401204,
+      "tau_ms": 4000,
+      "flags": [
+        "probe",
+        "synthetic"
+      ],
+      "sample_count": 96,
+      "sha256": "61d347e30bc107249e14df1e4223f117eb285057d8f6983d48b972882ee530e9",
+      "fixture": "series_step_1"
+    },
+    {
+      "origin": "synthetic",
+      "device": 1,
+      "boot": 1,
+      "sequence": 4,
+      "challenge": 4,
+      "interval_us": 500000,
+      "baseline_mohm": 10041167,
+      "gain_mohm_per_mw": 409635,
+      "tau_ms": 4000,
+      "flags": [
+        "probe",
+        "synthetic"
+      ],
+      "sample_count": 96,
+      "sha256": "373a788e996f78fc11f0c0f0bb5be4dcc6f671ed3c8703fe47c6e8a4296c5f3f",
+      "fixture": "series_step_2"
+    },
+    {
+      "origin": "synthetic",
+      "device": 1,
+      "boot": 1,
+      "sequence": 5,
+      "challenge": 5,
+      "interval_us": 500000,
+      "baseline_mohm": 10061110,
+      "gain_mohm_per_mw": 407047,
+      "tau_ms": 4000,
+      "flags": [
+        "probe",
+        "drift",
+        "synthetic"
+      ],
+      "sample_count": 96,
+      "sha256": "c0a27a2f6f38e4cb25ff919d0d5b3d2c295a69bd901f2e455b79c1edad1aab0f",
+      "fixture": "series_step_3"
+    },
+    {
+      "origin": "synthetic",
+      "device": 1,
+      "boot": 1,
+      "sequence": 6,
+      "challenge": 6,
+      "interval_us": 500000,
+      "baseline_mohm": 10302217,
+      "gain_mohm_per_mw": 413714,
+      "tau_ms": 4000,
+      "flags": [
+        "probe",
+        "drift",
+        "identity_mismatch",
+        "synthetic"
+      ],
+      "sample_count": 96,
+      "sha256": "7c39214d6804dd2030258d5bb55f04d0f28685e632d6c06280b0e068048554d3",
+      "fixture": "different_unit"
+    },
+    {
+      "origin": "synthetic",
+      "device": 1,
+      "boot": 1,
+      "sequence": 7,
+      "challenge": 7,
+      "interval_us": 500000,
+      "baseline_mohm": 0,
+      "gain_mohm_per_mw": 0,
+      "tau_ms": 0,
+      "flags": [
+        "probe",
+        "poor_fit",
+        "dropout",
+        "unenrolled",
+        "synthetic"
+      ],
+      "sample_count": 96,
+      "sha256": "42fed311ace786c773c342b3d67f0cd3f21c82f8dd3909e107850085d3177d1c",
+      "fixture": "dropout"
+    },
+    {
+      "origin": "synthetic",
+      "device": 1,
+      "boot": 1,
+      "sequence": 8,
+      "challenge": 8,
+      "interval_us": 500000,
+      "baseline_mohm": 0,
+      "gain_mohm_per_mw": 0,
+      "tau_ms": 0,
+      "flags": [
+        "probe",
+        "poor_fit",
+        "unenrolled",
+        "synthetic"
+      ],
+      "sample_count": 96,
+      "sha256": "e2ea457f5c61d6d8541386667fa9ccd8bcc970f17f9aa9b62db48a51f471e257",
+      "fixture": "fixed_resistor"
+    },
+    {
+      "origin": "synthetic",
+      "device": 1,
+      "boot": 1,
+      "sequence": 9,
+      "challenge": 9,
+      "interval_us": 500000,
+      "baseline_mohm": 9997034,
+      "gain_mohm_per_mw": 374645,
+      "tau_ms": 4000,
+      "flags": [
+        "probe",
+        "drift",
+        "synthetic"
+      ],
+      "sample_count": 96,
+      "sha256": "e3f2bf0a6bb48163a67070a4d530a982c374dfdd3ebfae4ad88120349a0d70db",
+      "fixture": "recovery"
+    }
+  ],
+  "sha256": {
+    "different_unit.bin": "7c39214d6804dd2030258d5bb55f04d0f28685e632d6c06280b0e068048554d3",
+    "dropout.bin": "42fed311ace786c773c342b3d67f0cd3f21c82f8dd3909e107850085d3177d1c",
+    "fixed_resistor.bin": "e2ea457f5c61d6d8541386667fa9ccd8bcc970f17f9aa9b62db48a51f471e257",
+    "jitter.bin": "038c947f6508c81ecb1fe37065d33dfb2d1cce1ba9bd61977b2e12f3835b5cad",
+    "normal.bin": "ecf8958bcc905625a316afd60e14a9b2acafb81f7855f23f1b2de566ae93dbea",
+    "recovery.bin": "e3f2bf0a6bb48163a67070a4d530a982c374dfdd3ebfae4ad88120349a0d70db",
+    "samples.csv": "96b1efd4865a1a014f99f39aa021c733b23d5ee8c43a6c30ff48c352161ef61d",
+    "series_step_1.bin": "61d347e30bc107249e14df1e4223f117eb285057d8f6983d48b972882ee530e9",
+    "series_step_2.bin": "373a788e996f78fc11f0c0f0bb5be4dcc6f671ed3c8703fe47c6e8a4296c5f3f",
+    "series_step_3.bin": "c0a27a2f6f38e4cb25ff919d0d5b3d2c295a69bd901f2e455b79c1edad1aab0f"
+  }
+}

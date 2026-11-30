@@ -1,0 +1,12 @@
+{
+  "origin": "synthetic",
+  "run_id": "SYN-CTL-V1",
+  "compiler": "gcc.EXE (Rev3, Built by MSYS2 project) 16.2.0",
+  "seed_base": 9100,
+  "disclaimer": "Synthetic software controls only; provides no evidence of physical bead separability or board isolation.",
+  "sha256": {
+    "health_and_ticket_t01.json": "b87e25b53be9bbaff996be74cc167a1c92a0dc1e1def670bdf329262af69989b",
+    "identity_controls.csv": "77f40a2e26bfd9ff21ed76899704c46323a9c251722964c23d7b412cea2aca82",
+    "identity_report.json": "79d6e49df87f8e0ee060f9c534fdb8233e4f02efb62ee0a4a86e55b6d03be184"
+  }
+}
