@@ -17,7 +17,6 @@ if __package__ in (None, ""):
     __package__ = _pkg_dir.name
 
 from .config import AppConfig, ProtocolConfig, SecurityConfig, SerialConfig
-from .dashboard import launch_dashboard
 from .database import DatabaseManager
 from .logger import get_logger
 from .pilot_variance import PilotVarianceAnalyzer
@@ -236,6 +235,8 @@ def main(argv: Optional[list[str]] = None) -> int:
     )
 
     if args.gui or not cli_mode:
+        from .dashboard import launch_dashboard
+
         launch_dashboard(config)
         return 0
 
