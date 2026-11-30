@@ -44,7 +44,10 @@ There is **one `BGK-RA6E2` board**; only the scheduled board owner holds hardwar
 - [ ] **F (HAS BOARD):** UART VCOM (`P411`/`P410` -> `J8`), paired TrustZone Secure + Non-secure bare-metal FSP `6.1.0` build (internal `HOCO`, `>= 4 KB` Secure stack, only `window.c`/`capture.c`/`hmac_sha256.c`/`gateway.c` in Secure), `SSD` `0x08000000` J-Link read check (TRNG primary vs. PC-generated fallback), TRNG + Data Flash `b`, and DAC/ADC loopback with `ts_afe_config` (`oversample_n`, low-bias vs. high-bias differential baseline).
 - [ ] **H (NO BOARD):** Run today's market checklist + place online order for conditional parts (`4–5 Dec` ETA: `MCP6002` + bridge trim/protection + low-$\delta$ NTCs / 2nd lot); log in-hand NTC part code/DMM $R_{25}$ in `thermoseal/templates/components.csv`; book lab scope/DMM/fridge; prep `S-A`/`S-B` socket jig & fridge zip-lock/desiccant cable; get faculty mentor review of conditioning topology.
 - [ ] **V (NO BOARD):** Build PC serial frame receiver → `verifier.py` SQLite logger, unattended `E1`/`E2` trial-counter script, and pilot within-vs-between + socket-swap variance script.
-- [ ] **D (NO BOARD):** Write the Non-secure isolation attack program (**`C1`**: read `0x08000000`, write Secure ADC/DAC/GPT/PFS regs, pass bad pointers to NSC) + **`B1` (no-TrustZone) build**; email chairs on time zone/early upload/template; draft video shot list.
+- [ ] **D (Phase 1 No-Board Complete — Ready for 3 Dec AM):**
+  - [x] Non-secure `C1` isolation harness (`12` probes) + `B1` flat-build comparison runbook ([thermoseal/isolation/](thermoseal/isolation/))
+  - [x] Chairs clarification email draft ([chairs_clarification_email.md](thermoseal/docs/chairs_clarification_email.md)), video shot list ([video_shot_list.md](thermoseal/docs/video_shot_list.md)), and decision/contribution log ([decision_and_contribution_log.md](thermoseal/docs/decision_and_contribution_log.md))
+  - [ ] Send chairs email from team account & record reply; fill team member names in `decision_and_contribution_log.md`
 
 ### Board Checkpoints (`3 Dec – 10 Dec`)
 - [ ] **3 Dec AM (`D + F` on board):** Run `C1` isolation attack test & `B1` no-TrustZone baseline (no thermistor needed); archive fault logs.
@@ -92,6 +95,8 @@ python -B .\thermoseal\host\run_synthetic_controls.py --output .\thermoseal\evid
 | [thermoseal/PROTOCOL_V1.md](thermoseal/PROTOCOL_V1.md) | Frozen `TSW1` wire format, scaling, `normal.bin` reference trace, and SQLite freshness contract |
 | [thermoseal/SECURITY_REVIEW.md](thermoseal/SECURITY_REVIEW.md) | TrustZone resource permission matrix, CMSE bounds review, and `B1–B3` / `E1–E4` status |
 | [thermoseal/README.md](thermoseal/README.md) | Laptop preflight, `verifier.py`, and `identity.py` usage |
+| [thermoseal/isolation/](thermoseal/isolation/) | Role `D` `C1`/`B1` Non-secure isolation attack harness (`isolation_test.{h,c}`, `check_isolation.c`, `ISOLATION_TEST_PLAN.md`) |
+| [thermoseal/docs/](thermoseal/docs/) | Role `D` governance docs (`chairs_clarification_email.md`, `video_shot_list.md`, `decision_and_contribution_log.md`) |
 | [thermoseal/templates/](thermoseal/templates/) | Active registers (`claims.csv`, `components.csv`, `runs.csv`, `identity.csv`, `implementation_report.md`) |
 | [VLSID_Report.pdf](VLSID_Report.pdf) | Accepted 2-page VLSID 2027 proposal |
 | `QuickConnect Beginner's Kit PCB Design Files/` | Kit Altium schematics, PDFs (`QC Beginner Kit_SCH-20240416.pdf`), and BOM (`QC Beginner Kit_BOM.csv`) |
@@ -102,5 +107,6 @@ python -B .\thermoseal\host\run_synthetic_controls.py --output .\thermoseal\evid
 
 - **`2026-11-30` (AM):** Completed pre-hardware host C/Python implementation (`capture.c` scrubbing, `hmac_sha256.c`, `gateway.c`, `check_firmware.c`, `run_synthetic_controls.py`), verified all native checks & synthetic evidence (`SYN-PRE-20261130`, `SYN-CTL-V1`), mapped `BGK-RA6E2` pins/jumpers/clocks from schematic & BOM, and pushed baseline to `github.com/mohamedzayn472/VLSID`.
 - **`2026-11-30` (Midday):** **LED Blinky verified on `BGK-RA6E2` hardware.** Froze 4-role split (`F/H/V/D`), `30 Nov – 10 Dec` single-board schedule, market + online-order hardware lists (`4–5 Dec` ETA), configurable AFE firmware prep, `SSD` TRNG key provisioning protocol, and `E3` deferral plan in [ThermoSeal_Execution_Plan.md](ThermoSeal_Execution_Plan.md#revised-4-role-execution-addendum-30-nov--10-dec).
+- **`2026-11-30` (Role `D` Phase 1):** Completed no-board deliverables — portable `C1`/`B1` isolation harness ([thermoseal/isolation/](thermoseal/isolation/), host-tested `5/5 B1 exposed` + `12/12 C1 blocked`), chairs clarification email draft, video shot list, and decision/contribution log ([thermoseal/docs/](thermoseal/docs/)). Ready for `3 Dec AM` board slot with `F`.
 
 > **Team Git Hygiene:** Never commit live device keys (`*.key`, `*.pem`), runtime SQLite databases (`*.sqlite`), `.env`, or private organizer emails (`.gitignore` already excludes common patterns). Always pull before starting a bench/firmware session and append a short line to the **Progress Log** when pushing milestones.
