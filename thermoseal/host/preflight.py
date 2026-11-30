@@ -67,6 +67,24 @@ def run_fixture(exe, compiler_env, windows):
                           capture_output=True, env=compiler_env, check=True).stdout
 
 
+def check_uart_framing(exe, compiler_env, frame):
+    for count in (1, 128):
+        header = bytearray(frame[:HEADER.size])
+        struct.pack_into("<H", header, 6, count)
+        boundary = signed(bytes(header) + bytes(count * PAIR.size))
+        packet = subprocess.run([str(exe)], input=boundary, capture_output=True,
+                                env=compiler_env, check=True).stdout
+        require(packet == struct.pack("<H", len(boundary)) + boundary,
+                "UART frame length boundary and signed bytes")
+    packet = subprocess.run([str(exe)], input=frame, capture_output=True,
+                            env=compiler_env, check=True).stdout
+    require(packet == struct.pack("<H", len(frame)) + frame, "UART canonical frame round trip")
+    for malformed in (frame[:-1], b"junk" + frame[4:], frame[:4] + b"\x02" + frame[5:],
+                      frame[:6] + b"\x00\x00" + frame[8:], frame + bytes(585)):
+        result = subprocess.run([str(exe)], input=malformed, capture_output=True, env=compiler_env)
+        require(result.returncode == 2 and not result.stdout, "UART malformed frame rejection")
+
+
 def run(work, output):
     subprocess.run([sys.executable, "-B", str(ROOT / "host/check_identity.py")], check=True)
     cc = shutil.which("gcc") or shutil.which("clang") or shutil.which("cc")
@@ -78,6 +96,11 @@ def run(work, output):
     compiler_env = os.environ.copy()
     compiler_env["PATH"] = str(Path(cc).parent) + os.pathsep + compiler_env["PATH"]
     subprocess.run(build, env=compiler_env, check=True)
+    uart_test = work / ("uart-fixture.exe" if os.name == "nt" else "uart-fixture")
+    subprocess.run([cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                    str(ROOT / "ra6e2_trustzone/non_secure/uart_frame.c"),
+                    str(ROOT / "host/uart_fixture.c"), "-o", str(uart_test)],
+                   env=compiler_env, check=True)
     service_test = work / ("capture-check.exe" if os.name == "nt" else "capture-check")
     subprocess.run([cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
                     str(ROOT / "firmware/window.c"), str(ROOT / "firmware/capture.c"),
@@ -115,6 +138,7 @@ def run(work, output):
         frames.append(frame)
     require(offset == len(data), "C payload lengths")
     normal = reports[0]
+    check_uart_framing(uart_test, compiler_env, frames[0])
     ref_normal_path = work / "normal_ref.bin"
     ref_normal_path.write_bytes(frames[0])
     subprocess.run([str(firmware_test), str(ref_normal_path)], env=compiler_env, check=True)
@@ -161,7 +185,7 @@ def run(work, output):
     verify(signed(fresh), PUBLIC_FIXTURE_KEY, 1, db, synthetic=True)
     expect_rejection(frame, PUBLIC_FIXTURE_KEY, db, "stale")
     print("PASS: native C build, nine synthetic windows, feature and fault checks, "
-          "wire agreement, C RFC 4231 HMAC, CMSE gateway bounds, C1/B1 isolation harness, "
+          "wire agreement, UART framing, C RFC 4231 HMAC, CMSE gateway bounds, C1/B1 isolation harness, "
           "invalid input, restart freshness and reboot ordering.")
     if output:
         output.mkdir(parents=True, exist_ok=False)

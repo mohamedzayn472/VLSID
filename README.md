@@ -17,8 +17,8 @@
 | Synthetic controls (`SYN-PRE-20261130`, `SYN-CTL-V1`) | **Done (Software only)** | 8-unit synthetic pipeline, `+10 Ω/step` CUSUM vs. fixed threshold, `1,000`-window check (`11/1000` uncalibrated toy FA) — no physical claims |
 | Schematic & BOM pinout mapping (`BGK-RA6E2`) | **Done** | Verified from `QC Beginner Kit_SCH-20240416.pdf` & `QC Beginner Kit_BOM.csv`; documented in `thermoseal/BOARD_HANDOFF.md` |
 | Initial board bring-up (**LED Blinky**) | **Done (Board-verified)** | LED Blinky passed on `BGK-RA6E2` (confirms `F`'s toolchain, USB data cable, J-Link OB, and `HOCO` clock setup) |
-| Team roles and board schedule | **Owners assigned** | **F** Mohamed Zayn Ismail · **H** Rohan Kishore P · **V** Shathish K · **D** Aswin Annamalai M. [Contribution log](thermoseal/docs/decision_and_contribution_log.md) · [Execution plan](ThermoSeal_Execution_Plan.md) |
-| Target RA6E2 FSP `6.6.0` TrustZone S+NS build & provisioning | **In Progress (`F`)** | UART VCOM, paired S+NS build (`e² studio 2026-07` + `GCC 13.2.1.arm-13-7`), `SSD` `0x08000000` key read test, `R_TRNG` + `r_flash_hp` `b`, `ts_afe_config` oversampling |
+| Team roles and board schedule | **H owner name pending** | **F** Mohamed Zayn Ismail · **H** teammate name pending · **V** Shathish K · **D** Aswin Annamalai M. [Contribution log](thermoseal/docs/decision_and_contribution_log.md) · [Execution plan](ThermoSeal_Execution_Plan.md) |
+| Target RA6E2 FSP `6.6.0` build and board integration | **Pending target verification (`F`)** | UART framing verified on the host. Generated Secure and Non-secure builds, SCI0 VCOM, Data Flash/TRNG and analog capture still need target evidence. [Role F firmware review](thermoseal/docs/role_f_firmware_review.md) |
 | NTC order code/lots, market parts & conditioning order | **Pending (`H`)** | Market trip + online order (`4–5 Dec` ETA) active today; confirm in-hand NTC part code & lots (`N01–N08`) |
 | Pilot Gate (`6 Dec`), Minimum Demo (`10 Dec`) & Evaluation (`C1–C3`, `B1–B3`, `E1–E4`) | **Pending Bench** | Pilot: `3` sensors × `20` cycles + reseat + socket swap (`S-A`/`S-B`); Demo: `10 Dec`; `E3` only after `10 Dec` |
 
@@ -47,7 +47,7 @@ There is **one `BGK-RA6E2` board**; only the scheduled board owner holds hardwar
 - [x] **D (Phase 1 No-Board Complete — Ready for 3 Dec AM):**
   - [x] Non-secure `C1` isolation harness (`13` probes incl. `NSC_SEC_LEN_PTR` & RAZ-WI) + `B1` flat-build comparison runbook ([thermoseal/isolation/](thermoseal/isolation/))
   - [x] Chairs clarification email draft ([chairs_clarification_email.md](thermoseal/docs/chairs_clarification_email.md)), video shot list ([video_shot_list.md](thermoseal/docs/video_shot_list.md)), and decision/contribution log ([decision_and_contribution_log.md](thermoseal/docs/decision_and_contribution_log.md))
-  - [x] Fill in team member names in `decision_and_contribution_log.md`
+  - [ ] Confirm the hardware and procurement teammate’s name in `decision_and_contribution_log.md`
 
 ### Board Checkpoints (`3 Dec – 10 Dec`)
 - [ ] **3 Dec AM (`D + F` on board):** Run `C1` isolation attack test & `B1` no-TrustZone baseline (no thermistor needed); archive fault logs.
@@ -99,7 +99,7 @@ python -B .\thermoseal\host\run_synthetic_controls.py --output .\thermoseal\evid
 | [thermoseal/README.md](thermoseal/README.md) | Laptop preflight, `verifier.py`, and `identity.py` usage |
 | [verification/](verification/) | Role `V` `TSW1` serial receiver, SQLite logger, unattended `E1`/`E2` runner, 3-feature Pilot Gate analyzer, GUI/CLI & `tests/` |
 | [thermoseal/isolation/](thermoseal/isolation/) | Role `D` `C1`/`B1` Non-secure isolation attack harness (`isolation_test.{h,c}`, `check_isolation.c`, `ISOLATION_TEST_PLAN.md`) |
-| [thermoseal/docs/](thermoseal/docs/) | [Team roster and decisions](thermoseal/docs/decision_and_contribution_log.md), [3 December board-session handoff](thermoseal/docs/board_session_handoff.md), and video shot list |
+| [thermoseal/docs/](thermoseal/docs/) | [Team roster and decisions](thermoseal/docs/decision_and_contribution_log.md), [3 December board-session handoff](thermoseal/docs/board_session_handoff.md), [Role F firmware review](thermoseal/docs/role_f_firmware_review.md), and video shot list |
 | [thermoseal/templates/](thermoseal/templates/) | Active registers (`claims.csv`, `components.csv`, `runs.csv`, `identity.csv`, `implementation_report.md`) |
 | [VLSID_Report.pdf](VLSID_Report.pdf) | Accepted 2-page VLSID 2027 proposal |
 | `QuickConnect Beginner's Kit PCB Design Files/` | Kit Altium schematics, PDFs (`QC Beginner Kit_SCH-20240416.pdf`), and BOM (`QC Beginner Kit_BOM.csv`) |
@@ -113,6 +113,8 @@ python -B .\thermoseal\host\run_synthetic_controls.py --output .\thermoseal\evid
 - **`2026-11-30` (Role `D` Phase 1):** Completed no-board deliverables — portable `C1`/`B1` isolation harness ([thermoseal/isolation/](thermoseal/isolation/), integrated into `check.ps1`, host-tested `5/5 B1 exposed` + `13/13 C1 blocked` + RAZ-WI), chairs clarification email draft, video shot list, and decision/contribution log ([thermoseal/docs/](thermoseal/docs/)). Ready for `3 Dec AM` board slot with `F`.
 - **`2026-11-30` (Audit Fixes):** Fixed `PROTOCOL_V1.md` `normal.bin` header hex trace (`a3 97 98 00`), added `ns_out_len` alignment check in `gateway.c` + misaligned pointer test in `check_firmware.c`, added `TS_ISO_NSC_SEC_LEN_PTR` + RAZ-WI handling in `isolation_test.c`, and synced `implementation_report.md`.
 - **`2026-11-30` (Role `V` Phase 1):** Completed no-board `TSW1` verification & Pilot Gate suite under [verification/](verification/) (serial VCOM receiver, SQLite logger wrapping `thermoseal/host/verifier.py`, C-backed `window.c` simulator, unattended `E1`/`E2` attack runner, 3-feature Pilot Gate + socket-swap analyzer, GUI/CLI, and `5/5` tests passing). Ready for `SCI0` board integration.
-- **`2026-11-30` (Team handoff):** Recorded the four role owners and prepared the evidence checklist for the 3 December board session. The paired target build and physical C1/B1 results are pending. [Board-session handoff](thermoseal/docs/board_session_handoff.md)
+- **`2026-11-30` (Team handoff):** Recorded the team role assignments and prepared the evidence checklist for the 3 December board session. The paired target build and physical C1/B1 results are pending. [Board-session handoff](thermoseal/docs/board_session_handoff.md)
+
+- **`2026-11-30` (Role F review):** Reviewed the teammate’s ZIP and added the Non-secure TSW1 UART framer. The host preflight checks framing at both length limits. The paired FSP build and board measurements remain pending. [Firmware review](thermoseal/docs/role_f_firmware_review.md)
 
 > **Team Git Hygiene:** Never commit live device keys (`*.key`, `*.pem`), runtime SQLite databases (`*.sqlite`), `.env`, or private organizer emails (`.gitignore` already excludes common patterns). Always pull before starting a bench/firmware session and append a short line to the **Progress Log** when pushing milestones.
