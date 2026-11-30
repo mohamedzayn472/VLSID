@@ -10,7 +10,7 @@ Maintain this log at the end of every lab or integration session (`ThermoSeal_Ex
 | --- | --- | --- | --- |
 | **F** | Firmware, FSP `6.6.0` (`e² studio 2026-07`, `GCC 13.2.1.arm-13-7`) S+NS TrustZone integration, TRNG/Data Flash provisioning, DAC/ADC/GPT/UART | *Pending name* | `thermoseal/firmware/`, target FSP projects, `.elf`/`.map`/build logs |
 | **H** | Analog hardware, parts procurement, socket/switch fixtures, lab instruments, fridge rig | *Pending name* | `thermoseal/templates/components.csv`, circuit schematics, scope traces |
-| **V** | PC verifier, serial capture, pilot ANOVA/spread analysis, `E1`/`E2` loops, identity/health tables | *Pending name* | `thermoseal/host/`, `runs.csv`, `identity.csv`, figure scripts |
+| **V** | PC verifier, serial capture, pilot ANOVA/spread analysis, `E1`/`E2` loops, identity/health tables | *Pending name* | `thermoseal/host/`, `verification/`, `runs.csv`, `identity.csv`, figure scripts |
 | **D** | Claims matrix, isolation test (`C1`/`B1`), chairs correspondence, video shoot, final report/upload | *Pending name* | `thermoseal/isolation/`, `thermoseal/docs/`, `claims.csv`, `implementation_report.md`, `README.md` |
 
 ---
