@@ -1,4 +1,4 @@
-"""PC serial frame receiver supporting simulated input, JSONL files, stdin, and COM ports."""
+"""USB VCOM / serial receiver for canonical TSW1 binary and hex/base64 frames."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import queue
 import sys
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, List, Optional, TextIO
 
@@ -14,18 +14,23 @@ try:
     import serial
     import serial.tools.list_ports
     from serial import SerialException
-except ImportError:  # pragma: no cover - optional fallback if pyserial unavailable
+except ImportError:  # pragma: no cover
     serial = None  # type: ignore[assignment]
 
     class SerialException(OSError):
         """Fallback serial exception when pyserial is not installed."""
 
 
-from config import ProtocolConfig, SerialConfig
-from database import DatabaseManager
-from logger import get_logger
-from protocol import FrameProtocol
-from verifier import FrameVerifier, VerificationResult, utc_now_iso
+from .config import ProtocolConfig, SerialConfig
+from .logger import get_logger
+from .protocol import TSW1Protocol, TransportError
+from .verifier import (
+    PROTOCOL_FAILURE,
+    TSW1Verifier,
+    VerificationContext,
+    VerificationResult,
+    utc_now_iso,
+)
 
 
 FrameCallback = Callable[[VerificationResult], None]
@@ -34,13 +39,17 @@ StatusCallback = Callable[[str], None]
 
 @dataclass
 class ReceiverStats:
-    """Thread-safe counters and status snapshot for SerialFrameReceiver."""
+    """Thread-safe counters and live status snapshot for SerialFrameReceiver."""
 
     total_received: int = 0
     accepted_count: int = 0
     rejected_count: int = 0
     malformed_count: int = 0
-    duplicate_count: int = 0
+    auth_failure_count: int = 0
+    freshness_failure_count: int = 0
+    replay_failure_count: int = 0
+    challenge_failure_count: int = 0
+    quality_failure_count: int = 0
     reconnect_count: int = 0
     interruption_count: int = 0
     last_error: Optional[str] = None
@@ -48,16 +57,18 @@ class ReceiverStats:
     source_label: str = "idle"
     connected: bool = False
     running: bool = False
-    _seen_sequences: set[tuple[str, int]] = field(default_factory=set, repr=False)
 
     def snapshot(self) -> dict:
-        """Return a plain dict copy of the receiver counters and state."""
         return {
             "total_received": self.total_received,
             "accepted_count": self.accepted_count,
             "rejected_count": self.rejected_count,
             "malformed_count": self.malformed_count,
-            "duplicate_count": self.duplicate_count,
+            "auth_failure_count": self.auth_failure_count,
+            "freshness_failure_count": self.freshness_failure_count,
+            "replay_failure_count": self.replay_failure_count,
+            "challenge_failure_count": self.challenge_failure_count,
+            "quality_failure_count": self.quality_failure_count,
             "reconnect_count": self.reconnect_count,
             "interruption_count": self.interruption_count,
             "last_error": self.last_error,
@@ -76,11 +87,11 @@ def list_serial_ports() -> List[str]:
 
 
 class SerialFrameReceiver:
-    """Receives delimited serial frames, timestamps them, and routes them through FrameVerifier."""
+    """Receives TSW1 binary or hex/base64 frames and passes them to TSW1Verifier."""
 
     def __init__(
         self,
-        verifier: FrameVerifier,
+        verifier: TSW1Verifier,
         serial_config: Optional[SerialConfig] = None,
         protocol_config: Optional[ProtocolConfig] = None,
         on_frame: Optional[FrameCallback] = None,
@@ -88,15 +99,15 @@ class SerialFrameReceiver:
     ) -> None:
         self.verifier = verifier
         self.serial_config = serial_config or SerialConfig()
-        self.protocol = FrameProtocol(protocol_config or verifier.protocol.config)
+        self.protocol = TSW1Protocol(protocol_config or verifier.protocol.config)
         self.on_frame = on_frame
         self.on_status = on_status
         self.stats = ReceiverStats()
         self._lock = threading.RLock()
         self._stop_event = threading.Event()
         self._worker_thread: Optional[threading.Thread] = None
-        self._sim_queue: queue.Queue[Optional[str]] = queue.Queue()
-        self._logger = get_logger("v.receiver")
+        self._sim_queue: queue.Queue[Optional[bytes]] = queue.Queue()
+        self._logger = get_logger("thermoseal.receiver")
 
     def reset_stats(self) -> None:
         """Reset session statistics counters."""
@@ -104,7 +115,7 @@ class SerialFrameReceiver:
             self.stats = ReceiverStats()
 
     def get_stats(self) -> dict:
-        """Return a thread-safe snapshot of receiver counts and state."""
+        """Return a thread-safe snapshot of receiver counters and state."""
         with self._lock:
             return self.stats.snapshot()
 
@@ -113,91 +124,218 @@ class SerialFrameReceiver:
         self._stop_event.set()
         self._sim_queue.put(None)
         thread = self._worker_thread
-        if thread is not None and thread.is_alive() and thread is not threading.current_thread():
+        if thread is not None and thread.is_alive() and thread.ident != threading.get_ident():
             thread.join(timeout=timeout)
         with self._lock:
             self.stats.running = False
             self.stats.connected = False
 
-    def push_simulated_line(self, raw_line: str) -> VerificationResult:
-        """Synchronously process a single simulated serial line."""
-        return self.process_line(raw_line)
-
-    def enqueue_simulated_line(self, raw_line: str) -> None:
-        """Enqueue a line for an active simulated background stream."""
-        self._sim_queue.put(raw_line)
+    def process_frame_bytes(
+        self,
+        frame_bytes: bytes,
+        *,
+        expected_device: Optional[int] = None,
+        key: Optional[bytes] = None,
+        synthetic: Optional[bool] = None,
+        context: Optional[VerificationContext] = None,
+        received_timestamp: Optional[str] = None,
+    ) -> VerificationResult:
+        """Verify complete binary TSW1 frame bytes and update live receiver stats."""
+        ts = received_timestamp or utc_now_iso()
+        result = self.verifier.verify_bytes(
+            frame_bytes,
+            expected_device=expected_device,
+            key=key,
+            synthetic=synthetic,
+            context=context,
+            received_timestamp=ts,
+        )
+        self._update_stats(result)
+        self._notify_frame(result)
+        return result
 
     def process_line(
         self,
         raw_line: str,
+        *,
+        expected_device: Optional[int] = None,
+        key: Optional[bytes] = None,
+        synthetic: Optional[bool] = None,
+        context: Optional[VerificationContext] = None,
         received_timestamp: Optional[str] = None,
-    ) -> VerificationResult:
-        """Timestamp, verify, log, and update receiver statistics for one complete frame line."""
-        ts = received_timestamp or utc_now_iso()
-        cleaned = raw_line.rstrip("\r\n")
-        if not cleaned.strip():
-            # Ignore blank delimiter lines without polluting rejects unless explicitly non-empty
-            result = self.verifier.verify_and_log(cleaned, received_timestamp=ts)
-            self._update_stats(result)
-            return result
+    ) -> Optional[VerificationResult]:
+        """Process a text transport line (hex/base64).
 
-        result = self.verifier.verify_and_log(cleaned, received_timestamp=ts)
+        Blank lines are ignored without creating rejects or incrementing counters
+        unless `protocol.config.log_empty_delimiters` is explicitly True.
+        """
+        if not raw_line.strip():
+            if not self.protocol.config.log_empty_delimiters:
+                return None
+            ts = received_timestamp or utc_now_iso()
+            res = self.verifier.verify_bytes(
+                b"",
+                expected_device=expected_device,
+                key=key,
+                synthetic=synthetic,
+                context=context,
+                received_timestamp=ts,
+            )
+            self._update_stats(res)
+            self._notify_frame(res)
+            return res
+
+        ts = received_timestamp or utc_now_iso()
+        result = self.verifier.verify_transport_line(
+            raw_line,
+            expected_device=expected_device,
+            key=key,
+            synthetic=synthetic,
+            context=context,
+            received_timestamp=ts,
+        )
         self._update_stats(result)
-        if self.on_frame is not None:
-            try:
-                self.on_frame(result)
-            except Exception as exc:  # pragma: no cover - defensive callback guard
-                self._logger.warning("on_frame callback failed: %s", exc)
+        self._notify_frame(result)
         return result
 
     def process_bytes_chunk(
         self,
         buffer: bytearray,
         chunk: bytes,
+        *,
+        expected_device: Optional[int] = None,
+        key: Optional[bytes] = None,
+        synthetic: Optional[bool] = None,
+        context: Optional[VerificationContext] = None,
     ) -> List[VerificationResult]:
-        """Append raw bytes into a framing buffer and process all complete delimited frames."""
+        """Append incoming stream bytes into buffer and process all complete frames."""
         results: List[VerificationResult] = []
         if not chunk:
             return results
-        buffer.extend(chunk)
-        delimiter_bytes = self.protocol.config.delimiter.encode(self.protocol.config.encoding)
-        encoding = self.protocol.config.encoding
 
-        while True:
-            idx = buffer.find(delimiter_bytes)
-            if idx == -1:
-                if len(buffer) > self.serial_config.max_line_bytes:
-                    oversized = bytes(buffer).decode(encoding, errors="replace")
-                    buffer.clear()
-                    results.append(self.process_line(oversized))
+        if len(buffer) + len(chunk) > self.serial_config.max_buffer_bytes:
+            buffer.clear()
+            res = self._record_transport_rejection(
+                reason=f"Receive buffer overflow (exceeded {self.serial_config.max_buffer_bytes} bytes)",
+                context=context,
+                expected_device=expected_device,
+                synthetic=synthetic,
+            )
+            results.append(res)
+            return results
+
+        buffer.extend(chunk)
+
+        while buffer:
+            try:
+                frames = self.protocol.extract_frames_from_buffer(buffer)
+            except TransportError as exc:
+                res = self._record_transport_rejection(
+                    reason=str(exc),
+                    context=context,
+                    expected_device=expected_device,
+                    synthetic=synthetic,
+                )
+                results.append(res)
+                continue
+
+            if not frames:
                 break
-            raw_bytes = bytes(buffer[:idx])
-            del buffer[: idx + len(delimiter_bytes)]
-            line = raw_bytes.decode(encoding, errors="replace").strip()
-            if line:
-                results.append(self.process_line(line))
+
+            for frame_bytes, kind in frames:
+                if kind == "empty_delimiter":
+                    if self.protocol.config.log_empty_delimiters:
+                        results.append(
+                            self._record_transport_rejection(
+                                reason="Empty delimiter received in diagnostic mode",
+                                context=context,
+                                expected_device=expected_device,
+                                synthetic=synthetic,
+                            )
+                        )
+                    continue
+                results.append(
+                    self.process_frame_bytes(
+                        frame_bytes,
+                        expected_device=expected_device,
+                        key=key,
+                        synthetic=synthetic,
+                        context=context,
+                    )
+                )
+            break
+
         return results
 
     def receive_from_lines(
         self,
         lines: Iterable[str],
         *,
-        source_label: str = "simulated",
+        source_label: str = "simulated-lines",
+        expected_device: Optional[int] = None,
+        key: Optional[bytes] = None,
+        synthetic: Optional[bool] = None,
+        context: Optional[VerificationContext] = None,
         delay_seconds: float = 0.0,
-        skip_blank: bool = True,
     ) -> dict:
-        """Consume frames from any line iterable (list, generator, file handle)."""
+        """Consume hex/base64 lines from any iterable while ignoring blank delimiters."""
         self._stop_event.clear()
         self._set_state(source_label=source_label, connected=True, running=True, last_error=None)
         try:
             for line in lines:
                 if self._stop_event.is_set():
                     break
-                if skip_blank and not line.strip():
-                    continue
-                self.process_line(line)
-                if delay_seconds > 0:
+                res = self.process_line(
+                    line,
+                    expected_device=expected_device,
+                    key=key,
+                    synthetic=synthetic,
+                    context=context,
+                )
+                if res is not None and delay_seconds > 0:
                     time.sleep(delay_seconds)
+        finally:
+            self._set_state(connected=False, running=False)
+        return self.get_stats()
+
+    def receive_from_binary_chunks(
+        self,
+        chunks: Iterable[bytes],
+        *,
+        source_label: str = "simulated-binary",
+        expected_device: Optional[int] = None,
+        key: Optional[bytes] = None,
+        synthetic: Optional[bool] = None,
+        context: Optional[VerificationContext] = None,
+    ) -> dict:
+        """Consume raw byte chunks (handling partial reads & multi-frame chunks)."""
+        self._stop_event.clear()
+        self._set_state(source_label=source_label, connected=True, running=True, last_error=None)
+        buffer = bytearray()
+        try:
+            for chunk in chunks:
+                if self._stop_event.is_set():
+                    break
+                self.process_bytes_chunk(
+                    buffer,
+                    chunk,
+                    expected_device=expected_device,
+                    key=key,
+                    synthetic=synthetic,
+                    context=context,
+                )
+            if buffer:
+                # Leftover trailing bytes at EOF represent a truncated/incomplete frame
+                leftover = bytes(buffer)
+                buffer.clear()
+                if leftover.strip():
+                    self.process_frame_bytes(
+                        leftover,
+                        expected_device=expected_device,
+                        key=key,
+                        synthetic=synthetic,
+                        context=context,
+                    )
         finally:
             self._set_state(connected=False, running=False)
         return self.get_stats()
@@ -206,84 +344,72 @@ class SerialFrameReceiver:
         self,
         file_path: Path | str,
         *,
+        expected_device: Optional[int] = None,
+        key: Optional[bytes] = None,
+        synthetic: Optional[bool] = None,
+        context: Optional[VerificationContext] = None,
         delay_seconds: float = 0.0,
     ) -> dict:
-        """Read newline-delimited frames from a JSONL/CSV file."""
+        """Read a binary TSW1 `.bin` capture (single or length-prefixed/raw multi-frame) or hex/base64 text file."""
         path = Path(file_path)
         if not path.exists():
             raise FileNotFoundError(f"Input frame file not found: {path}")
+
+        raw = path.read_bytes()
+        if raw.startswith(b"TSW1") or path.suffix.lower() == ".bin":
+            return self.receive_from_binary_chunks(
+                [raw],
+                source_label=f"bin:{path.name}",
+                expected_device=expected_device,
+                key=key,
+                synthetic=synthetic,
+                context=context,
+            )
 
         with path.open("r", encoding=self.protocol.config.encoding) as fh:
             return self.receive_from_lines(
                 fh,
                 source_label=f"file:{path.name}",
+                expected_device=expected_device,
+                key=key,
+                synthetic=synthetic,
+                context=context,
                 delay_seconds=delay_seconds,
             )
 
-    def receive_from_stdin(self, stream: Optional[TextIO] = None) -> dict:
-        """Read delimited frames from stdin (or a provided TextIO stream)."""
+    def receive_from_stdin(
+        self,
+        stream: Optional[TextIO] = None,
+        *,
+        expected_device: Optional[int] = None,
+        key: Optional[bytes] = None,
+        synthetic: Optional[bool] = None,
+        context: Optional[VerificationContext] = None,
+    ) -> dict:
+        """Read hex/base64 TSW1 transport lines from stdin."""
         src = stream if stream is not None else sys.stdin
-        return self.receive_from_lines(src, source_label="stdin")
-
-    def start_simulated_stream_background(
-        self,
-        *,
-        source_label: str = "simulated-stream",
-    ) -> threading.Thread:
-        """Start a background worker consuming frames pushed via enqueue_simulated_line."""
-        self.stop()
-        self._stop_event.clear()
-        self._sim_queue = queue.Queue()
-
-        def _worker() -> None:
-            self._set_state(source_label=source_label, connected=True, running=True, last_error=None)
-            try:
-                while not self._stop_event.is_set():
-                    try:
-                        item = self._sim_queue.get(timeout=0.1)
-                    except queue.Empty:
-                        continue
-                    if item is None:
-                        break
-                    if item.strip():
-                        self.process_line(item)
-            finally:
-                self._set_state(connected=False, running=False)
-
-        self._worker_thread = threading.Thread(target=_worker, daemon=True, name="SimSerialReceiver")
-        self._worker_thread.start()
-        return self._worker_thread
-
-    def start_file_background(
-        self,
-        file_path: Path | str,
-        *,
-        delay_seconds: float = 0.02,
-    ) -> threading.Thread:
-        """Replay a JSONL file in a background thread."""
-        self.stop()
-        self._stop_event.clear()
-        path = Path(file_path)
-
-        def _worker() -> None:
-            try:
-                self.receive_from_file(path, delay_seconds=delay_seconds)
-            except Exception as exc:
-                self._record_interruption(str(exc))
-
-        self._worker_thread = threading.Thread(target=_worker, daemon=True, name="FileSerialReceiver")
-        self._worker_thread.start()
-        return self._worker_thread
+        return self.receive_from_lines(
+            src,
+            source_label="stdin",
+            expected_device=expected_device,
+            key=key,
+            synthetic=synthetic,
+            context=context,
+        )
 
     def receive_from_serial(
         self,
         port: Optional[str] = None,
         baud_rate: Optional[int] = None,
         *,
+        expected_device: Optional[int] = None,
+        key: Optional[bytes] = None,
+        synthetic: Optional[bool] = None,
+        context: Optional[VerificationContext] = None,
         serial_factory: Optional[Callable[..., object]] = None,
         max_idle_reads: Optional[int] = None,
     ) -> dict:
-        """Read frames from a COM port via pyserial with interruption handling & reconnect."""
+        """Read TSW1 frames from a USB VCOM / COM port with reconnect & interruption recovery."""
         target_port = port or self.serial_config.port
         target_baud = baud_rate or self.serial_config.baud_rate
         if not target_port:
@@ -324,21 +450,31 @@ class SerialFrameReceiver:
                         chunk = ser.read(max(1, int(waiting)))
                         if chunk:
                             idle_reads = 0
-                            self.process_bytes_chunk(buffer, chunk)
+                            self.process_bytes_chunk(
+                                buffer,
+                                chunk,
+                                expected_device=expected_device,
+                                key=key,
+                                synthetic=synthetic,
+                                context=context,
+                            )
                         else:
                             idle_reads += 1
                             if max_idle_reads is not None and idle_reads >= max_idle_reads:
                                 return self.get_stats()
                 except (SerialException, OSError) as exc:
                     self._record_interruption(f"Serial interruption on {target_port}: {exc}")
-                    # Flush any partial frame on link loss as incomplete/malformed if non-empty
                     if buffer:
-                        leftover = bytes(buffer).decode(
-                            self.protocol.config.encoding, errors="replace"
-                        ).strip()
+                        leftover = bytes(buffer)
                         buffer.clear()
-                        if leftover:
-                            self.process_line(leftover)
+                        if leftover.strip():
+                            self.process_frame_bytes(
+                                leftover,
+                                expected_device=expected_device,
+                                key=key,
+                                synthetic=synthetic,
+                                context=context,
+                            )
                     attempts += 1
                     if attempts > self.serial_config.max_reconnect_attempts:
                         self._emit_status(
@@ -360,20 +496,61 @@ class SerialFrameReceiver:
                     self._set_state(connected=False)
         finally:
             if buffer:
-                leftover = bytes(buffer).decode(
-                    self.protocol.config.encoding, errors="replace"
-                ).strip()
+                leftover = bytes(buffer)
                 buffer.clear()
-                if leftover:
-                    self.process_line(leftover)
+                if leftover.strip():
+                    self.process_frame_bytes(
+                        leftover,
+                        expected_device=expected_device,
+                        key=key,
+                        synthetic=synthetic,
+                        context=context,
+                    )
             self._set_state(connected=False, running=False)
 
         return self.get_stats()
+
+    def start_file_background(
+        self,
+        file_path: Path | str,
+        *,
+        expected_device: Optional[int] = None,
+        key: Optional[bytes] = None,
+        synthetic: Optional[bool] = None,
+        context: Optional[VerificationContext] = None,
+        delay_seconds: float = 0.01,
+    ) -> threading.Thread:
+        """Replay a binary or hex/base64 TSW1 file in a daemon thread."""
+        self.stop()
+        self._stop_event.clear()
+        path = Path(file_path)
+
+        def _worker() -> None:
+            try:
+                self.receive_from_file(
+                    path,
+                    expected_device=expected_device,
+                    key=key,
+                    synthetic=synthetic,
+                    context=context,
+                    delay_seconds=delay_seconds,
+                )
+            except Exception as exc:
+                self._record_interruption(str(exc))
+
+        self._worker_thread = threading.Thread(target=_worker, daemon=True, name="FileTSW1Receiver")
+        self._worker_thread.start()
+        return self._worker_thread
 
     def start_serial_background(
         self,
         port: str,
         baud_rate: int = 115200,
+        *,
+        expected_device: Optional[int] = None,
+        key: Optional[bytes] = None,
+        synthetic: Optional[bool] = None,
+        context: Optional[VerificationContext] = None,
     ) -> threading.Thread:
         """Start COM port reading in a daemon background thread."""
         self.stop()
@@ -381,13 +558,51 @@ class SerialFrameReceiver:
 
         def _worker() -> None:
             try:
-                self.receive_from_serial(port=port, baud_rate=baud_rate)
+                self.receive_from_serial(
+                    port=port,
+                    baud_rate=baud_rate,
+                    expected_device=expected_device,
+                    key=key,
+                    synthetic=synthetic,
+                    context=context,
+                )
             except Exception as exc:
                 self._record_interruption(str(exc))
 
-        self._worker_thread = threading.Thread(target=_worker, daemon=True, name="ComSerialReceiver")
+        self._worker_thread = threading.Thread(target=_worker, daemon=True, name="ComTSW1Receiver")
         self._worker_thread.start()
         return self._worker_thread
+
+    def _record_transport_rejection(
+        self,
+        *,
+        reason: str,
+        context: Optional[VerificationContext],
+        expected_device: Optional[int],
+        synthetic: Optional[bool],
+    ) -> VerificationResult:
+        ctx = context or VerificationContext()
+        ts = utc_now_iso()
+        is_syn = self.verifier.security_config.synthetic_mode if synthetic is None else bool(synthetic)
+        res = self.verifier._persist_rejection(
+            ts=ts,
+            ctx=ctx,
+            device_id=expected_device,
+            sensor_id=ctx.sensor_id or (f"DEV-{expected_device}" if expected_device else "UNKNOWN"),
+            trial_id=ctx.trial_id or "TRANSPORT-ERR",
+            boot_id=None,
+            seq=None,
+            challenge_id=None,
+            synthetic=is_syn,
+            auth_status="REJECTED",
+            category=PROTOCOL_FAILURE,
+            reason=reason,
+            frame_sha256="",
+            raw_ref="transport_error",
+        )
+        self._update_stats(res)
+        self._notify_frame(res)
+        return res
 
     def _update_stats(self, result: VerificationResult) -> None:
         with self._lock:
@@ -395,14 +610,28 @@ class SerialFrameReceiver:
             self.stats.last_timestamp = result.received_timestamp
             if result.accepted:
                 self.stats.accepted_count += 1
-                if result.frame is not None:
-                    self.stats._seen_sequences.add((str(result.frame.run_id), int(result.frame.seq)))
             else:
                 self.stats.rejected_count += 1
-                if result.is_duplicate:
-                    self.stats.duplicate_count += 1
-                if result.is_malformed:
+                cat = result.rejection_category
+                if cat == "authentication_failure":
+                    self.stats.auth_failure_count += 1
+                elif cat == "freshness_failure":
+                    self.stats.freshness_failure_count += 1
+                elif cat == "replay_failure":
+                    self.stats.replay_failure_count += 1
+                elif cat == "challenge_failure":
+                    self.stats.challenge_failure_count += 1
+                elif cat == "measurement_quality_failure":
+                    self.stats.quality_failure_count += 1
+                else:
                     self.stats.malformed_count += 1
+
+    def _notify_frame(self, result: VerificationResult) -> None:
+        if self.on_frame is not None:
+            try:
+                self.on_frame(result)
+            except Exception as exc:  # pragma: no cover
+                self._logger.warning("on_frame callback failed: %s", exc)
 
     def _set_state(
         self,
@@ -436,36 +665,3 @@ class SerialFrameReceiver:
                 self.on_status(message)
             except Exception as exc:  # pragma: no cover
                 self._logger.warning("on_status callback failed: %s", exc)
-
-
-if __name__ == "__main__":
-    import argparse
-
-    parser = argparse.ArgumentParser(description="PC Serial Frame Receiver (NO BOARD)")
-    parser.add_argument("--db", default="database/v_trials.db", help="SQLite database path")
-    parser.add_argument("--file", help="Path to JSONL/CSV simulated input file")
-    parser.add_argument("--stdin", action="store_true", help="Read frames from stdin")
-    parser.add_argument("--port", help="COM port name (e.g. COM3)")
-    parser.add_argument("--baud", type=int, default=115200, help="Baud rate")
-    parser.add_argument("--format", choices=["jsonl", "csv"], default="jsonl", help="Frame protocol format")
-    args = parser.parse_args()
-
-    proto_cfg = ProtocolConfig(format_type=args.format)
-    serial_cfg = SerialConfig(port=args.port or "", baud_rate=args.baud)
-    with DatabaseManager(args.db) as db:
-        verifier = FrameVerifier(db, FrameProtocol(proto_cfg))
-        receiver = SerialFrameReceiver(verifier, serial_config=serial_cfg, protocol_config=proto_cfg)
-        if args.file:
-            stats = receiver.receive_from_file(args.file)
-        elif args.stdin:
-            stats = receiver.receive_from_stdin()
-        elif args.port:
-            stats = receiver.receive_from_serial(port=args.port, baud_rate=args.baud)
-        else:
-            parser.error("Specify one of --file, --stdin, or --port")
-            stats = {}
-        print(
-            f"Received={stats['total_received']} Accepted={stats['accepted_count']} "
-            f"Rejected={stats['rejected_count']} (Malformed={stats['malformed_count']}, "
-            f"Duplicate={stats['duplicate_count']})"
-        )

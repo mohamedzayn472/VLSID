@@ -1,6 +1,6 @@
-# V (NO BOARD) — PC Serial Receiver, Automated E1/E2 Trial Logging & Pilot Variance Analysis
+# ThermoSeal V (NO BOARD) — Secure TSW1 Verification, E1/E2 Attack Trials & Pilot Gate
 
-A complete, standalone **PC-only** experimental data collection, verification, unattended trial-automation, and statistical variance analysis suite. No physical microcontroller board or external hardware is required; all workflows run using simulated serial frames, JSONL files, or `stdin`, while supporting real COM ports via `pyserial`.
+PC-side verification, USB VCOM / simulated receiver, unattended E1/E2 security attack automation, and 3-feature Pilot Go/No-Go statistical variance engine built around the canonical ThermoSeal `TSW1` protocol (`../VLSID-main/thermoseal/host/verifier.py` and `../VLSID-main/thermoseal/firmware/window.c`).
 
 ---
 
@@ -8,83 +8,69 @@ A complete, standalone **PC-only** experimental data collection, verification, u
 
 ```text
 NO_BOARD_PC_TEST/
+├── __init__.py              # Package export root
+├── pyproject.toml           # Packaging & pytest configuration
 ├── main.py                  # Desktop GUI & CLI entry point
-├── serial_receiver.py       # Serial frame receiver (simulated, JSONL, stdin, pyserial COM)
-├── protocol.py              # Configurable frame protocol encoder/decoder (JSONL / CSV)
-├── verifier.py              # Frame validation & SQLite logging
-├── unattended_trials.py     # Unattended E1/E2 trial-counter automation + crash recovery
-├── pilot_variance.py        # Within-socket, between-socket & socket-swap variance analysis
-├── simulator.py             # Configurable, seeded multi-device/socket test data generator
-├── database.py              # Thread-safe SQLite storage, queries, and CSV export
-├── dashboard.py             # Tkinter desktop GUI with live monitor & matplotlib charts
-├── config.py                # Application, protocol, serial, and trial defaults
-├── logger.py                # Structured console & rotating file logging
-├── requirements.txt         # Python dependencies (pyserial, pytest, matplotlib)
-├── README.md                # Installation and execution instructions
-├── database/                # SQLite database files & runtime logs
-├── data/                    # Generated/sample JSONL input files
-├── reports/                 # Exported pilot variance Markdown & JSON reports
-├── exports/                 # Exported CSV files (frames & rejects)
-└── tests/                   # Automated pytest test suite
+├── protocol.py              # TSW1 length-prefixed binary & hex/base64 line transport
+├── verifier.py              # Wrapper around canonical thermoseal/host/verifier.py
+├── serial_receiver.py       # USB VCOM / file / stdin / simulated binary & line receiver
+├── database.py              # SQLite persistence (isolation_level=None, migrations, per-run queries)
+├── simulator.py             # C-backed (window.c) TSW1 binary frame & attack generator
+├── unattended_trials.py     # Persistent E1 (fixed-resistor) & E2 (replay) attack runner
+├── pilot_variance.py        # 3-feature within/between-sensor ANOVA, dropout, & Pilot Gate
+├── dashboard.py             # Tkinter + Matplotlib desktop GUI
+├── config.py                # Paths, security key loading, transport, & serial settings
+├── logger.py                # Rotating file & console logging
+├── requirements.txt         # Runtime & test dependencies
+├── README.md                # Usage & USB VCOM / SCI0 board-integration guide
+├── database/                # SQLite databases & logs
+├── data/                    # Captured/simulated TSW1 binary & hex files
+├── exports/                 # Exported CSVs (frames, rejects, attempted_windows)
+├── reports/                 # Exported Pilot Gate Markdown & JSON reports
+└── tests/                   # Automated pytest security, receiver, DB, E1/E2, & stats suite
 ```
 
 ---
 
 ## Installation
 
-Python 3.10+ with Tkinter support is recommended.
+Use Python 3.10+ with Tkinter support. Commands below use relative paths (no hardcoded drive paths).
 
 ```powershell
-cd D:\VLSID-main\NO_BOARD_PC_TEST
+# From repository root (recommended package mode)
+python -m pip install -r NO_BOARD_PC_TEST/requirements.txt
 
-# Using the preconfigured virtual environment (or create your own):
-# python -m venv .venv
-# .\.venv\Scripts\Activate.ps1
-# pip install -r requirements.txt
-```
-
-Using the project `.venv`:
-```powershell
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+# Or inside NO_BOARD_PC_TEST/.venv
+.\NO_BOARD_PC_TEST\.venv\Scripts\python.exe -m pip install -r NO_BOARD_PC_TEST/requirements.txt
 ```
 
 ---
 
-## Running the Application
+## Running (PC-Only Simulation Mode)
 
-### 1. Launch Desktop GUI (Default)
+From the repository root:
+
 ```powershell
-.\.venv\Scripts\python.exe main.py
-```
-The GUI includes five tabs:
-- **Dashboard**: Receiver status, active Run ID, E1/E2 counts, accepted/rejected counts, quick pilot generator.
-- **Serial Monitor**: COM port selection & baud rate (`pyserial`), Simulated Data Mode (JSONL replay & fault-injection burst), live color-coded frame log.
-- **Trial Automation**: Configurable E1/E2 counts, interval, devices/sockets, Start / Pause / Resume / Stop, progress bars, and interrupted-run recovery.
-- **Database**: View accepted `frames` and `rejects`, search/filter by Run ID / Event / Socket, export CSVs to `exports/`.
-- **Pilot Analysis**: Filterable Within-Socket, Between-Socket, and Socket-Swap tables, embedded Matplotlib charts, and Markdown/JSON report export to `reports/`.
+# Launch Desktop GUI
+python -m NO_BOARD_PC_TEST.main
 
-### 2. Run Complete End-to-End No-Board Demo (CLI)
+# Run complete no-board TSW1 Pilot Gate + E1/E2 attack demo
+python -m NO_BOARD_PC_TEST.main --demo
+
+# Run Pilot Gate evaluation on stored physical-board frames (excludes TS_SYNTHETIC)
+python -m NO_BOARD_PC_TEST.main --analyze
+
+# Run Pilot Gate evaluation including synthetic simulation frames
+python -m NO_BOARD_PC_TEST.main --analyze --include-synthetic
+
+# Verify a single canonical TSW1 .bin fixture
+python -m NO_BOARD_PC_TEST.main --receive-file VLSID-main/thermoseal/evidence/synthetic/preflight-20261130/normal.bin --device 1
+```
+
+From inside `NO_BOARD_PC_TEST/`:
+
 ```powershell
 .\.venv\Scripts\python.exe main.py --demo
-```
-This generates a seeded simulated dataset (including fault-injected duplicates/malformed frames), streams it through `SerialFrameReceiver` -> `FrameVerifier` -> SQLite, runs an unattended E1/E2 trial sequence, exports CSVs to `exports/`, and writes the pilot variance report to `reports/`.
-
-### 3. CLI Sub-Modes
-```powershell
-# Ingest frames from a JSONL file
-.\.venv\Scripts\python.exe main.py --receive-file data\sample.jsonl
-
-# Ingest frames from stdin
-Get-Content data\sample.jsonl | .\.venv\Scripts\python.exe main.py --receive-stdin
-
-# Receive from a real COM port (when hardware is attached)
-.\.venv\Scripts\python.exe main.py --port COM3 --baud 115200
-
-# Run unattended E1/E2 automation
-.\.venv\Scripts\python.exe main.py --run-trials --e1 20 --e2 20 --interval 0.01
-
-# Run pilot variance analysis and export report
-.\.venv\Scripts\python.exe main.py --analyze --export-report reports\pilot_report.md
 ```
 
 ---
@@ -92,21 +78,35 @@ Get-Content data\sample.jsonl | .\.venv\Scripts\python.exe main.py --receive-std
 ## Running Automated Tests
 
 ```powershell
-cd D:\VLSID-main\NO_BOARD_PC_TEST
+# From repository root
+.\NO_BOARD_PC_TEST\.venv\Scripts\pytest.exe NO_BOARD_PC_TEST/tests -v
+
+# Or from inside NO_BOARD_PC_TEST/
 .\.venv\Scripts\pytest.exe -v
 ```
 
 ---
 
-## Protocol & Database Contract
+## Key Management & Security Rules
 
-Default newline-delimited JSON frame format:
-```json
-{"run_id":"RUN001","seq":1,"event":"E1","socket_id":"S1","trial_id":"E1-00001","device_id":"D1","value":1.234}
-```
+- **Canonical TSW1 binary layout**: 40-byte little-endian header (`TSW1`, version `1`, flags, sample count `1..128`, `device`, `boot`, `sequence`, `challenge`, `interval_us`, `baseline_mohm`, `gain_mohm_per_mw`, `tau_ms`), `4 * count` bytes of `(drive, adc)` pairs (`0..4095`), and trailing 32-byte `HMAC-SHA-256`.
+- **Real-board mode (`--board`)**:
+  - Strictly blocks `PUBLIC_FIXTURE_KEY` (`0x00..0x1f`).
+  - Requires a dedicated 32-byte key supplied via `--key-file <path>` or environment variable `THERMOSEAL_DEVICE_KEY_HEX` (64 hex characters).
+  - Secret keys are never logged or stored in SQLite.
+- **`TS_SYNTHETIC` separation**: Synthetic frames are marked `synthetic=1` in SQLite and **excluded** from real Pilot Gate decisions unless `--include-synthetic` is explicitly passed for PC simulation.
 
-SQLite tables in `database/v_trials.db`:
-- `frames`: `id`, `received_timestamp`, `run_id`, `sequence_number`, `event`, `socket_id`, `trial_id`, `device_id`, `measurement_value`, `raw_frame`
-- `rejects`: `id`, `received_timestamp`, `raw_frame`, `rejection_reason`
-- `counters`: `run_id`, `event`, `accepted_count`
-- `trial_runs`: persistent unattended trial state for pause/resume and crash recovery.
+---
+
+## Board-Integration Workflow (BGK-RA6E2 USB VCOM / SCI0)
+
+Per `VLSID-main/thermoseal/BOARD_HANDOFF.md`:
+1. **Hardware UART (`SCI0`)**: MCU pins `P411` (`TXD0`) / `P410` (`RXD0`) route through the on-board J-Link OB (`U3`) to **USB Virtual COM (`J8` Micro-USB B)**.
+2. **Baud & Line Framing**: Default `115200` baud, 8N1.
+   - Recommended wire framing from Non-secure UART task: **2-byte little-endian length prefix (`uint16_t`) followed by the exact `72 + 4 * count` binary `TSW1` bytes** returned by the TrustZone NSC copy service, OR `TSW1HEX:<hex>\n` / `TSW1B64:<b64>\n` for text-line debugging.
+3. **Key Provisioning**: Provision each `BGK-RA6E2` unit with a unique 32-byte Secure-only HMAC key (`SSD` / Data Flash) and supply the matching 32-byte key to the PC receiver via `--key-file` or `THERMOSEAL_DEVICE_KEY_HEX`:
+   ```powershell
+   $env:THERMOSEAL_DEVICE_KEY_HEX = "<64-hex-chars>"
+   python -m NO_BOARD_PC_TEST.main --board --port COM3 --baud 115200 --device 1
+   ```
+4. **Pilot Gate Checklist (6 Dec)**: Run >= 3 physical sensors × >= 20 cycles each with explicit reseating (`session_id` / `reseat_id`) and Socket A/B swap (`--socket`), then evaluate with `--analyze` (without `--include-synthetic`) so only real board measurements count toward `PILOT GATE: PASS / FAIL / INSUFFICIENT DATA`.

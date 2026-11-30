@@ -1,164 +1,226 @@
-"""Configurable serial frame protocol encoder and parser."""
+"""TSW1 wire transport framing helpers wrapping the canonical host protocol layout.
+
+Canonical TSW1 binary layout, header unpacking, and HMAC verification are delegated to
+`thermoseal/host/verifier.py`. This module handles serial transport framing only:
+- Length-prefixed binary TSW1 frames (for USB VCOM / SCI0 streams)
+- Hex and Base64 line transport (for UART text-line debugging)
+- Detection/rejection of unauthenticated JSONL/CSV payloads
+"""
 
 from __future__ import annotations
 
-import csv
-import io
-import json
-from dataclasses import dataclass, field
-from typing import Any, Dict, Optional
+import base64
+import binascii
+import importlib.util
+import struct
+from pathlib import Path
+from typing import List, Optional, Tuple
 
-from config import ProtocolConfig
-
-
-class ProtocolError(ValueError):
-    """Raised when a raw serial frame cannot be parsed according to protocol rules."""
+from .config import THERMOSEAL_ROOT, ProtocolConfig
 
 
-@dataclass
-class ParsedFrame:
-    """Normalized frame representation extracted from a serial line."""
-
-    run_id: Any
-    seq: Any
-    event: Any
-    socket_id: Any
-    trial_id: Any
-    device_id: Any
-    value: Any
-    raw_frame: str
-    extra: Dict[str, Any] = field(default_factory=dict)
-
-    def to_dict(self) -> Dict[str, Any]:
-        """Convert the parsed frame back into a canonical dictionary."""
-        data: Dict[str, Any] = {
-            "run_id": self.run_id,
-            "seq": self.seq,
-            "event": self.event,
-            "socket_id": self.socket_id,
-            "trial_id": self.trial_id,
-            "device_id": self.device_id,
-            "value": self.value,
-        }
-        if self.extra:
-            data.update(self.extra)
-        return data
+def _load_canonical_verifier_module():
+    """Load thermoseal/host/verifier.py without colliding with local package module names."""
+    verifier_path = THERMOSEAL_ROOT / "host" / "verifier.py"
+    if not verifier_path.exists():
+        raise ImportError(f"Canonical ThermoSeal verifier not found at {verifier_path}")
+    spec = importlib.util.spec_from_file_location("thermoseal_canonical_verifier", verifier_path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Failed to load spec for {verifier_path}")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
-class FrameProtocol:
-    """Configurable frame parser/encoder supporting newline-delimited JSON and CSV."""
+_CANONICAL = _load_canonical_verifier_module()
+
+HEADER = _CANONICAL.HEADER
+PAIR = _CANONICAL.PAIR
+PUBLIC_FIXTURE_KEY = _CANONICAL.PUBLIC_FIXTURE_KEY
+FLAGS = _CANONICAL.FLAGS
+canonical_verify = _CANONICAL.verify
+
+TSW1_MAGIC = b"TSW1"
+TSW1_MIN_FRAME_BYTES = HEADER.size + PAIR.size + 32  # 76 bytes
+TSW1_MAX_FRAME_BYTES = HEADER.size + 128 * PAIR.size + 32  # 584 bytes
+
+
+class TransportError(ValueError):
+    """Raised when transport framing/decoding fails before canonical verification."""
+
+
+class TSW1Protocol:
+    """Transport encoder/decoder for canonical binary TSW1 frames."""
 
     def __init__(self, config: Optional[ProtocolConfig] = None) -> None:
         self.config = config or ProtocolConfig()
-        fmt = self.config.format_type.lower().strip()
-        if fmt not in ("jsonl", "csv"):
-            raise ValueError(f"Unsupported protocol format_type: {self.config.format_type!r}")
-        self.format_type = fmt
+        if self.config.length_prefix_bytes not in (2, 4):
+            raise ValueError("length_prefix_bytes must be 2 or 4")
 
-    def decode(self, raw_line: str) -> ParsedFrame:
-        """Parse a single raw frame string into a ParsedFrame (syntax + field extraction)."""
-        if not isinstance(raw_line, str):
-            raise ProtocolError("Frame must be a string")
+    def encode_length_prefixed(self, frame_bytes: bytes) -> bytes:
+        """Prefix a binary TSW1 frame with a little-endian uint16/uint32 length."""
+        if not isinstance(frame_bytes, (bytes, bytearray)):
+            raise TypeError("frame_bytes must be bytes")
+        fmt = "<H" if self.config.length_prefix_bytes == 2 else "<I"
+        return struct.pack(fmt, len(frame_bytes)) + bytes(frame_bytes)
 
-        stripped = raw_line.strip()
-        if not stripped:
-            raise ProtocolError("Empty frame")
+    def encode_hex_line(self, frame_bytes: bytes, *, prefix: str = "TSW1HEX:") -> str:
+        """Encode a binary TSW1 frame as a newline-terminated hex transport line."""
+        return f"{prefix}{bytes(frame_bytes).hex()}\n"
 
-        if self.format_type == "jsonl":
-            payload = self._decode_jsonl(stripped)
-        else:
-            payload = self._decode_csv(stripped)
+    def encode_base64_line(self, frame_bytes: bytes, *, prefix: str = "TSW1B64:") -> str:
+        """Encode a binary TSW1 frame as a newline-terminated base64 transport line."""
+        b64 = base64.b64encode(bytes(frame_bytes)).decode("ascii")
+        return f"{prefix}{b64}\n"
 
-        return self._extract_fields(payload, raw_line=stripped)
+    def decode_line_transport(self, line: str) -> bytes:
+        """Decode a hex or base64 transport line into raw TSW1 frame bytes.
 
-    def encode(self, frame: Dict[str, Any] | ParsedFrame, include_delimiter: bool = True) -> str:
-        """Serialize a canonical frame dictionary or ParsedFrame using the configured format."""
-        raw_dict = frame.to_dict() if isinstance(frame, ParsedFrame) else dict(frame)
-        mapped: Dict[str, Any] = {}
-        for canonical_key, wire_key in self.config.field_map.items():
-            if canonical_key in raw_dict:
-                mapped[wire_key] = raw_dict[canonical_key]
+        Unauthenticated JSON/CSV lines are explicitly rejected as unsupported for TSW1.
+        """
+        text = line.strip()
+        if not text:
+            raise TransportError("Empty line")
 
-        if self.config.allow_extra_fields:
-            for k, v in raw_dict.items():
-                if k not in self.config.field_map and k not in mapped:
-                    mapped[k] = v
+        if text.startswith("{") or text.startswith("["):
+            raise TransportError(
+                "Unauthenticated JSON payloads cannot be accepted as signed TSW1 frames"
+            )
 
-        if self.format_type == "jsonl":
-            encoded = json.dumps(mapped, separators=(",", ":"), ensure_ascii=False)
-        else:
-            buf = io.StringIO()
-            writer = csv.writer(buf, lineterminator="")
-            writer.writerow([mapped.get(col, "") for col in self.config.csv_columns])
-            encoded = buf.getvalue()
+        if text.upper().startswith("TSW1HEX:"):
+            hex_part = text.split(":", 1)[1].strip()
+            return self._decode_hex(hex_part)
 
-        if include_delimiter:
-            return f"{encoded}{self.config.delimiter}"
-        return encoded
+        if text.upper().startswith("TSW1B64:"):
+            b64_part = text.split(":", 1)[1].strip()
+            return self._decode_base64(b64_part)
 
-    def _decode_jsonl(self, line: str) -> Dict[str, Any]:
+        mode = self.config.transport_mode
+        if mode == "hex_line":
+            return self._decode_hex(text)
+        if mode == "base64_line":
+            return self._decode_base64(text)
+
+        # Auto-detect raw hex vs raw base64
         try:
-            obj = json.loads(line)
-        except json.JSONDecodeError as exc:
-            raise ProtocolError(f"Malformed JSON: {exc.msg}") from exc
+            raw = self._decode_hex(text)
+            if raw.startswith(TSW1_MAGIC) or len(raw) >= TSW1_MIN_FRAME_BYTES:
+                return raw
+        except TransportError:
+            pass
 
-        if not isinstance(obj, dict):
-            raise ProtocolError("JSON frame must be an object")
-        return obj
+        return self._decode_base64(text)
 
-    def _decode_csv(self, line: str) -> Dict[str, Any]:
+    def extract_frames_from_buffer(self, buffer: bytearray) -> List[Tuple[bytes, str]]:
+        """Extract all complete binary/text-line frames from a mutable byte buffer.
+
+        Returns list of (raw_frame_bytes, transport_kind) tuples.
+        Raises TransportError on invalid frame length or malformed line encoding after
+        consuming the bad record from the buffer so stream recovery can continue.
+        """
+        extracted: List[Tuple[bytes, str]] = []
+        prefix_len = self.config.length_prefix_bytes
+        prefix_fmt = "<H" if prefix_len == 2 else "<I"
+
+        while buffer:
+            if len(buffer) > self.config.max_frame_bytes * 16:
+                raise TransportError(
+                    f"Receive buffer exceeded safety limit ({len(buffer)} bytes)"
+                )
+
+            mode = self.config.transport_mode
+            is_raw_tsw1 = buffer.startswith(TSW1_MAGIC)
+
+            # 1. Explicit or auto-detected length-prefixed binary frame
+            if mode == "binary_length_prefixed":
+                if len(buffer) < prefix_len:
+                    break
+                frame_len = struct.unpack_from(prefix_fmt, buffer, 0)[0]
+                if frame_len == 0 or frame_len > self.config.max_frame_bytes:
+                    del buffer[:prefix_len]
+                    raise TransportError(
+                        f"Invalid length-prefixed frame size: {frame_len} bytes"
+                    )
+                if len(buffer) < prefix_len + frame_len:
+                    break
+                frame = bytes(buffer[prefix_len : prefix_len + frame_len])
+                del buffer[: prefix_len + frame_len]
+                extracted.append((frame, "binary_length_prefixed"))
+                continue
+
+            if mode == "auto" and not is_raw_tsw1 and len(buffer) >= prefix_len + 4:
+                candidate_len = struct.unpack_from(prefix_fmt, buffer, 0)[0]
+                # Check if bytes right after the length prefix begin with "TSW1"
+                if (
+                    1 <= candidate_len <= self.config.max_frame_bytes
+                    and buffer[prefix_len : prefix_len + 4] == TSW1_MAGIC
+                ):
+                    if len(buffer) < prefix_len + candidate_len:
+                        break
+                    frame = bytes(buffer[prefix_len : prefix_len + candidate_len])
+                    del buffer[: prefix_len + candidate_len]
+                    extracted.append((frame, "binary_length_prefixed"))
+                    continue
+
+            # 2. Unprefixed raw binary TSW1 stream (header at offset 0 -> length = 72 + 4*count)
+            if is_raw_tsw1 and mode in ("auto", "binary_raw"):
+                if len(buffer) < HEADER.size:
+                    break
+                _, _, _, count = struct.unpack_from("<4sBBH", buffer, 0)
+                expected_len = HEADER.size + count * PAIR.size + 32
+                if expected_len > self.config.max_frame_bytes or count == 0 or count > 128:
+                    # Advance past magic so corrupted header can be rejected cleanly
+                    take = min(len(buffer), HEADER.size)
+                    bad = bytes(buffer[:take])
+                    del buffer[:take]
+                    extracted.append((bad, "binary_raw_corrupt"))
+                    continue
+                if len(buffer) < expected_len:
+                    break
+                frame = bytes(buffer[:expected_len])
+                del buffer[:expected_len]
+                extracted.append((frame, "binary_raw"))
+                continue
+
+            # 3. Line-delimited hex / base64 transport
+            nl_idx = buffer.find(self.config.line_delimiter)
+            if nl_idx == -1:
+                if len(buffer) > self.config.max_frame_bytes * 2:
+                    bad = bytes(buffer)
+                    buffer.clear()
+                    raise TransportError(
+                        f"Unterminated frame line exceeded max size ({len(bad)} bytes)"
+                    )
+                break
+
+            line_bytes = bytes(buffer[:nl_idx])
+            del buffer[: nl_idx + len(self.config.line_delimiter)]
+            line_text = line_bytes.decode(self.config.encoding, errors="replace").strip("\r\n ")
+            if not line_text:
+                if self.config.log_empty_delimiters:
+                    extracted.append((b"", "empty_delimiter"))
+                continue
+            frame = self.decode_line_transport(line_text)
+            extracted.append((frame, "line_transport"))
+
+        return extracted
+
+    @staticmethod
+    def _decode_hex(text: str) -> bytes:
+        compact = "".join(text.split())
         try:
-            rows = list(csv.reader([line]))
-        except csv.Error as exc:
-            raise ProtocolError(f"Malformed CSV: {exc}") from exc
+            return bytes.fromhex(compact)
+        except ValueError as exc:
+            raise TransportError(f"Invalid hex TSW1 line: {exc}") from exc
 
-        if not rows or len(rows[0]) != len(self.config.csv_columns):
-            expected = len(self.config.csv_columns)
-            actual = len(rows[0]) if rows else 0
-            raise ProtocolError(f"CSV field count mismatch: expected {expected}, got {actual}")
+    @staticmethod
+    def _decode_base64(text: str) -> bytes:
+        try:
+            return base64.b64decode(text.encode("ascii"), validate=True)
+        except (binascii.Error, UnicodeEncodeError) as exc:
+            raise TransportError(f"Invalid base64 TSW1 line: {exc}") from exc
 
-        row = rows[0]
-        payload: Dict[str, Any] = {}
-        for col_name, cell in zip(self.config.csv_columns, row):
-            if col_name == "seq":
-                try:
-                    payload[col_name] = int(cell)
-                except ValueError:
-                    payload[col_name] = cell
-            elif col_name == "value":
-                try:
-                    payload[col_name] = float(cell)
-                except ValueError:
-                    payload[col_name] = cell
-            else:
-                payload[col_name] = cell
-        return payload
 
-    def _extract_fields(self, payload: Dict[str, Any], raw_line: str) -> ParsedFrame:
-        canonical: Dict[str, Any] = {}
-        consumed_wire_keys = set()
-
-        for canonical_key in self.config.required_fields:
-            wire_key = self.config.field_map.get(canonical_key, canonical_key)
-            if wire_key not in payload:
-                raise ProtocolError(f"Missing required field: {canonical_key}")
-            canonical[canonical_key] = payload[wire_key]
-            consumed_wire_keys.add(wire_key)
-
-        extra: Dict[str, Any] = {}
-        if self.config.allow_extra_fields:
-            for k, v in payload.items():
-                if k not in consumed_wire_keys:
-                    extra[k] = v
-
-        return ParsedFrame(
-            run_id=canonical.get("run_id"),
-            seq=canonical.get("seq"),
-            event=canonical.get("event"),
-            socket_id=canonical.get("socket_id"),
-            trial_id=canonical.get("trial_id"),
-            device_id=canonical.get("device_id"),
-            value=canonical.get("value"),
-            raw_frame=raw_line,
-            extra=extra,
-        )
+def compute_expected_frame_size(count: int) -> int:
+    """Return canonical TSW1 wire frame length in bytes (72 + 4 * count)."""
+    return HEADER.size + count * PAIR.size + 32

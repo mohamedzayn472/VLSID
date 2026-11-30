@@ -1,4 +1,4 @@
-"""Pilot statistical variance analysis: within-socket, between-socket, and socket-swap."""
+"""Three-feature ThermoSeal pilot variance analysis and 6 December Pilot Gate evaluation."""
 
 from __future__ import annotations
 
@@ -10,13 +10,19 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
-from database import DatabaseManager
+from .database import DatabaseManager
+
+
+THERMAL_FEATURES: Tuple[str, ...] = (
+    "baseline_mohm",
+    "gain_mohm_per_mw",
+    "tau_ms",
+)
+PILOT_EVENT_TYPES: Tuple[str, ...] = ("NORMAL", "ENROLL", "PILOT")
 
 
 def _mean(values: Sequence[float]) -> Optional[float]:
-    if not values:
-        return None
-    return sum(values) / len(values)
+    return (sum(values) / len(values)) if values else None
 
 
 def _sample_variance(values: Sequence[float]) -> Optional[float]:
@@ -33,35 +39,11 @@ def _sample_std(values: Sequence[float]) -> Optional[float]:
 
 
 @dataclass
-class WithinGroupStats:
-    """Descriptive statistics for repeated measurements of one (device_id, socket_id)."""
-
-    device_id: str
-    socket_id: str
-    count: int
-    mean: float
-    sample_variance: Optional[float]
-    sample_std: Optional[float]
-    status: str  # "ok" or "insufficient_samples"
-
-
-@dataclass
-class SocketSummaryStats:
-    """Descriptive statistics for all measurements recorded on a single socket."""
-
-    socket_id: str
-    count: int
-    device_count: int
-    mean: float
-    sample_variance: Optional[float]
-    sample_std: Optional[float]
-
-
-@dataclass
 class SocketSwapPair:
-    """Paired measurement comparison for one device across Socket A and Socket B."""
+    """Paired measurement comparison for one sensor/device across Socket A and Socket B."""
 
-    device_id: str
+    sensor_id: str
+    device_id: int
     socket_a: str
     socket_b: str
     n_a: int
@@ -69,260 +51,378 @@ class SocketSwapPair:
     mean_a: float
     mean_b: float
     paired_difference: float  # mean_b - mean_a
-
-
-@dataclass
-class MissingSwapEntry:
-    """Identifies a device missing measurements in either Socket A or Socket B."""
-
-    device_id: str
-    present_sockets: List[str]
-    missing_sockets: List[str]
-    observation_counts: Dict[str, int]
+    sessions_a: List[str]
+    sessions_b: List[str]
+    reseats_a: List[str]
+    reseats_b: List[str]
 
 
 class PilotVarianceAnalyzer:
-    """Performs within-socket, between-socket, and socket-swap variance analysis on SQLite data."""
+    """Performs within-sensor, between-sensor, socket-swap, dropout, and Pilot Gate analyses."""
 
     def __init__(self, db: DatabaseManager) -> None:
         self.db = db
 
-    def fetch_observations(
+    def _fetch_pilot_frames(
         self,
         *,
         run_id: Optional[str] = None,
-        event: Optional[str] = None,
+        event_type: Optional[str] = None,
         socket_id: Optional[str] = None,
+        include_synthetic: bool = False,
+        valid_only: bool = True,
     ) -> List[Dict[str, Any]]:
-        """Load filtered accepted frame rows from SQLite."""
-        return self.db.query_frames(
+        rows = self.db.query_frames(
             run_id=run_id or None,
-            event=event or None,
+            event_type=event_type or None,
             socket_id=socket_id or None,
+            include_synthetic=include_synthetic,
+            valid_only=valid_only,
         )
+        if event_type is None:
+            # Exclude E1/E2 attack experiments from normal pilot sensor variance
+            rows = [r for r in rows if r["event_type"] in PILOT_EVENT_TYPES]
+        return rows
 
-    def analyze_within_socket(
+    def _fetch_pilot_attempted(
         self,
         *,
         run_id: Optional[str] = None,
-        event: Optional[str] = None,
+        event_type: Optional[str] = None,
         socket_id: Optional[str] = None,
+        include_synthetic: bool = False,
+    ) -> List[Dict[str, Any]]:
+        rows = self.db.query_attempted_windows(
+            run_id=run_id or None,
+            event_type=event_type or None,
+            socket_id=socket_id or None,
+            include_synthetic=include_synthetic,
+        )
+        if event_type is None:
+            rows = [r for r in rows if r["event_type"] in PILOT_EVENT_TYPES]
+        return rows
+
+    # ------------------------------------------------------------------ A. Within-sensor
+    def analyze_within_sensor(
+        self,
+        *,
+        run_id: Optional[str] = None,
+        event_type: Optional[str] = None,
+        socket_id: Optional[str] = None,
+        include_synthetic: bool = False,
         rows: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
-        """A. Within-socket repeatability analysis across (device_id, socket_id) groups."""
-        obs = rows if rows is not None else self.fetch_observations(
-            run_id=run_id, event=event, socket_id=socket_id
+        """A. Within-sensor variance grouped by (sensor_id, session_id, reseat_id, cycle_id)."""
+        obs = rows if rows is not None else self._fetch_pilot_frames(
+            run_id=run_id,
+            event_type=event_type,
+            socket_id=socket_id,
+            include_synthetic=include_synthetic,
+            valid_only=True,
         )
         if not obs:
             return {
                 "status": "empty",
-                "message": "No observations matched the filter criteria.",
-                "total_observations": 0,
-                "group_count": 0,
-                "descriptive": {"groups": []},
-                "variance_components": {
-                    "pooled_within_repeatability_variance": None,
-                    "pooled_within_repeatability_std": None,
-                    "degrees_of_freedom": 0,
-                    "eligible_groups": 0,
+                "message": "No valid pilot observations matched the filter criteria.",
+                "total_valid_observations": 0,
+                "sensor_count": 0,
+                "sensors": [],
+                "reseat_groups": [],
+                "features": {
+                    feat: {"pooled_within_sensor_variance": None, "pooled_within_sensor_std": None}
+                    for feat in THERMAL_FEATURES
                 },
             }
 
-        grouped: Dict[Tuple[str, str], List[float]] = defaultdict(list)
+        by_sensor: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+        by_reseat: Dict[Tuple[str, str, str], List[Dict[str, Any]]] = defaultdict(list)
+        by_cycle: Dict[Tuple[str, str, str, Any], List[Dict[str, Any]]] = defaultdict(list)
+
         for r in obs:
-            grouped[(str(r["device_id"]), str(r["socket_id"]))].append(float(r["measurement_value"]))
+            sid = str(r["sensor_id"])
+            sess = str(r["session_id"])
+            res = str(r["reseat_id"])
+            cyc = r["cycle_id"] if r["cycle_id"] is not None else r["seq"]
+            by_sensor[sid].append(r)
+            by_reseat[(sid, sess, res)].append(r)
+            by_cycle[(sid, sess, res, cyc)].append(r)
 
-        groups: List[WithinGroupStats] = []
-        ss_within = 0.0
-        df_within = 0
-        eligible_groups = 0
+        reseat_group_rows: List[Dict[str, Any]] = []
+        for (sid, sess, res) in sorted(by_reseat.keys()):
+            cell = by_reseat[(sid, sess, res)]
+            entry: Dict[str, Any] = {
+                "sensor_id": sid,
+                "session_id": sess,
+                "reseat_id": res,
+                "valid_cycles": len(cell),
+                "features": {},
+            }
+            for feat in THERMAL_FEATURES:
+                vals = [float(x[feat]) for x in cell]
+                entry["features"][feat] = {
+                    "mean": _mean(vals),
+                    "sample_variance": _sample_variance(vals),
+                    "sample_std": _sample_std(vals),
+                }
+            reseat_group_rows.append(entry)
 
-        for (dev, sock) in sorted(grouped.keys()):
-            vals = grouped[(dev, sock)]
-            n = len(vals)
-            mu = _mean(vals)
-            var = _sample_variance(vals)
-            sd = math.sqrt(var) if var is not None else None
-            status = "ok" if n >= 2 else "insufficient_samples"
-            if var is not None:
-                ss_within += (n - 1) * var
-                df_within += n - 1
-                eligible_groups += 1
+        sensor_summaries: List[Dict[str, Any]] = []
+        pooled_within_ss: Dict[str, float] = {f: 0.0 for f in THERMAL_FEATURES}
+        pooled_within_df: Dict[str, int] = {f: 0 for f in THERMAL_FEATURES}
 
-            groups.append(
-                WithinGroupStats(
-                    device_id=dev,
-                    socket_id=sock,
-                    count=n,
-                    mean=float(mu),  # non-empty
-                    sample_variance=var,
-                    sample_std=sd,
-                    status=status,
-                )
+        for sid in sorted(by_sensor.keys()):
+            s_rows = by_sensor[sid]
+            reseat_keys = sorted({(str(r["session_id"]), str(r["reseat_id"])) for r in s_rows})
+            cycle_keys = sorted(
+                {(str(r["session_id"]), str(r["reseat_id"]), r["cycle_id"] or r["seq"]) for r in s_rows}
+            )
+            sessions = sorted({str(r["session_id"]) for r in s_rows})
+
+            feat_stats: Dict[str, Dict[str, Any]] = {}
+            for feat in THERMAL_FEATURES:
+                all_vals = [float(r[feat]) for r in s_rows]
+                overall_mean = _mean(all_vals)
+                # Total within-sensor variance (includes both cycle repeatability and reseating shifts)
+                total_var = _sample_variance(all_vals)
+                total_std = math.sqrt(total_var) if total_var is not None else None
+
+                if total_var is not None:
+                    pooled_within_ss[feat] += (len(all_vals) - 1) * total_var
+                    pooled_within_df[feat] += len(all_vals) - 1
+
+                # Pure repeatability within (session, reseat) cells
+                rep_ss = 0.0
+                rep_df = 0
+                reseat_means: List[float] = []
+                for sess, res in reseat_keys:
+                    cell_vals = [float(r[feat]) for r in by_reseat[(sid, sess, res)]]
+                    if cell_vals:
+                        reseat_means.append(float(_mean(cell_vals)))
+                    if len(cell_vals) >= 2:
+                        rep_ss += (len(cell_vals) - 1) * float(_sample_variance(cell_vals))
+                        rep_df += len(cell_vals) - 1
+
+                rep_var = (rep_ss / rep_df) if rep_df > 0 else None
+                rep_std = math.sqrt(rep_var) if rep_var is not None else None
+                reseat_var = _sample_variance(reseat_means) if len(reseat_means) >= 2 else None
+                reseat_std = math.sqrt(reseat_var) if reseat_var is not None else None
+
+                feat_stats[feat] = {
+                    "mean": overall_mean,
+                    "within_sensor_variance": total_var,
+                    "within_sensor_std": total_std,
+                    "repeatability_variance": rep_var,
+                    "repeatability_std": rep_std,
+                    "reseating_variation_variance": reseat_var,
+                    "reseating_variation_std": reseat_std,
+                }
+
+            sensor_summaries.append(
+                {
+                    "sensor_id": sid,
+                    "valid_observations": len(s_rows),
+                    "valid_cycles": len(cycle_keys),
+                    "reseat_count": len(reseat_keys),
+                    "session_count": len(sessions),
+                    "sessions": sessions,
+                    "features": feat_stats,
+                }
             )
 
-        pooled_var = (ss_within / df_within) if df_within > 0 else None
-        pooled_sd = math.sqrt(pooled_var) if pooled_var is not None else None
-        overall_status = "ok" if pooled_var is not None else "insufficient_samples"
-        msg = (
-            "Pooled within-group repeatability variance computed."
-            if pooled_var is not None
-            else "Insufficient repeated measurements (need >= 2 samples in at least one device-socket group)."
-        )
+        feature_pooled: Dict[str, Any] = {}
+        for feat in THERMAL_FEATURES:
+            df = pooled_within_df[feat]
+            p_var = (pooled_within_ss[feat] / df) if df > 0 else None
+            p_std = math.sqrt(p_var) if p_var is not None else None
+            feature_pooled[feat] = {
+                "pooled_within_sensor_variance": p_var,
+                "pooled_within_sensor_std": p_std,
+                "degrees_of_freedom": df,
+            }
 
         return {
-            "status": overall_status,
-            "message": msg,
-            "total_observations": len(obs),
-            "group_count": len(groups),
-            "descriptive": {
-                "groups": [asdict(g) for g in groups],
-            },
-            "variance_components": {
-                "pooled_within_repeatability_variance": pooled_var,
-                "pooled_within_repeatability_std": pooled_sd,
-                "degrees_of_freedom": df_within,
-                "eligible_groups": eligible_groups,
-                "estimator_note": "Pooled sample variance across repeated (device_id, socket_id) cells (MS_within).",
-            },
+            "status": "ok" if any(f["degrees_of_freedom"] > 0 for f in feature_pooled.values()) else "insufficient_samples",
+            "message": "Within-sensor variance analysis (including cycle repeatability and reseating variation).",
+            "total_valid_observations": len(obs),
+            "sensor_count": len(sensor_summaries),
+            "cycle_group_count": len(by_cycle),
+            "sensors": sensor_summaries,
+            "reseat_groups": reseat_group_rows,
+            "features": feature_pooled,
         }
 
-    def analyze_between_socket(
+    # ------------------------------------------------------------------ B. Between-sensor
+    def analyze_between_sensor(
         self,
         *,
         run_id: Optional[str] = None,
-        event: Optional[str] = None,
+        event_type: Optional[str] = None,
         socket_id: Optional[str] = None,
+        include_synthetic: bool = False,
         rows: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
-        """B. Between-socket comparison: descriptive socket stats + ANOVA component estimate."""
-        obs = rows if rows is not None else self.fetch_observations(
-            run_id=run_id, event=event, socket_id=socket_id
+        """B. Unbalanced one-way random-effects ANOVA between sensors for all 3 features."""
+        obs = rows if rows is not None else self._fetch_pilot_frames(
+            run_id=run_id,
+            event_type=event_type,
+            socket_id=socket_id,
+            include_synthetic=include_synthetic,
+            valid_only=True,
         )
         if not obs:
             return {
                 "status": "empty",
-                "message": "No observations matched the filter criteria.",
-                "total_observations": 0,
-                "socket_count": 0,
-                "descriptive": {
-                    "sockets": [],
-                    "variance_between_socket_means": None,
-                    "std_between_socket_means": None,
-                },
-                "variance_components": {
-                    "ms_between": None,
-                    "ms_within": None,
-                    "effective_group_size_n0": None,
-                    "estimated_between_socket_variance_component": None,
+                "message": "No valid pilot observations matched the filter criteria.",
+                "sensor_count": 0,
+                "total_valid_observations": 0,
+                "estimator": "Unbalanced one-way random-effects ANOVA across sensor_id",
+                "features": {
+                    feat: {
+                        "status": "empty",
+                        "overall_mean": None,
+                        "between_sensor_variance": None,
+                        "within_sensor_variance": None,
+                        "between_sensor_std": None,
+                        "within_sensor_std": None,
+                        "between_to_within_ratio": None,
+                    }
+                    for feat in THERMAL_FEATURES
                 },
             }
 
-        by_socket: Dict[str, List[float]] = defaultdict(list)
-        devices_by_socket: Dict[str, set[str]] = defaultdict(set)
+        by_sensor: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
         for r in obs:
-            sock = str(r["socket_id"])
-            by_socket[sock].append(float(r["measurement_value"]))
-            devices_by_socket[sock].add(str(r["device_id"]))
+            by_sensor[str(r["sensor_id"])].append(r)
 
-        socket_stats: List[SocketSummaryStats] = []
-        socket_means: List[float] = []
-        for sock in sorted(by_socket.keys()):
-            vals = by_socket[sock]
-            mu = float(_mean(vals))
-            var = _sample_variance(vals)
-            sd = math.sqrt(var) if var is not None else None
-            socket_means.append(mu)
-            socket_stats.append(
-                SocketSummaryStats(
-                    socket_id=sock,
-                    count=len(vals),
-                    device_count=len(devices_by_socket[sock]),
-                    mean=mu,
-                    sample_variance=var,
-                    sample_std=sd,
-                )
-            )
-
-        k = len(socket_stats)
-        var_socket_means = _sample_variance(socket_means) if k >= 2 else None
-        std_socket_means = math.sqrt(var_socket_means) if var_socket_means is not None else None
-
-        # Formal one-way ANOVA decomposition across sockets
+        sensor_ids = sorted(by_sensor.keys())
+        k = len(sensor_ids)
         total_n = len(obs)
-        grand_mean = sum(float(r["measurement_value"]) for r in obs) / total_n
-        ms_between: Optional[float] = None
-        ms_within: Optional[float] = None
-        n0: Optional[float] = None
-        sigma2_between_comp: Optional[float] = None
 
-        if k >= 2:
-            ss_between = sum(s.count * ((s.mean - grand_mean) ** 2) for s in socket_stats)
-            df_between = k - 1
-            ms_between = ss_between / df_between
+        features_out: Dict[str, Any] = {}
+        for feat in THERMAL_FEATURES:
+            all_vals = [float(r[feat]) for r in obs]
+            grand_mean = float(_mean(all_vals))
+            sensor_entries: List[Dict[str, Any]] = []
+            sensor_means: List[float] = []
+            counts: List[int] = []
 
             ss_within = 0.0
             df_within = 0
-            for sock, vals in by_socket.items():
+            for sid in sensor_ids:
+                vals = [float(r[feat]) for r in by_sensor[sid]]
+                mu = float(_mean(vals))
+                var = _sample_variance(vals)
+                sd = math.sqrt(var) if var is not None else None
+                counts.append(len(vals))
+                sensor_means.append(mu)
                 if len(vals) >= 2:
-                    mu = sum(vals) / len(vals)
                     ss_within += sum((x - mu) ** 2 for x in vals)
                     df_within += len(vals) - 1
+                sensor_entries.append(
+                    {
+                        "sensor_id": sid,
+                        "n": len(vals),
+                        "mean": mu,
+                        "sample_variance": var,
+                        "sample_std": sd,
+                    }
+                )
 
-            if df_within > 0:
-                ms_within = ss_within / df_within
-                sum_n_sq = sum(s.count ** 2 for s in socket_stats)
-                n0 = (total_n - (sum_n_sq / total_n)) / (k - 1)
+            desc_var_means = _sample_variance(sensor_means) if k >= 2 else None
+            ms_between: Optional[float] = None
+            ms_within: Optional[float] = (ss_within / df_within) if df_within > 0 else None
+            n0: Optional[float] = None
+            sigma2_between: Optional[float] = None
+            sigma_between: Optional[float] = None
+            sigma_within: Optional[float] = math.sqrt(ms_within) if ms_within is not None else None
+            ratio: Optional[float] = None
+            feat_status = "insufficient_data"
+
+            if k >= 2 and ms_within is not None:
+                ss_between = sum(
+                    entry["n"] * ((entry["mean"] - grand_mean) ** 2) for entry in sensor_entries
+                )
+                ms_between = ss_between / (k - 1)
+                n0 = (total_n - (sum(c ** 2 for c in counts) / total_n)) / (k - 1)
                 if n0 > 0:
-                    sigma2_between_comp = max(0.0, (ms_between - ms_within) / n0)
+                    sigma2_between = max(0.0, (ms_between - ms_within) / n0)
+                    sigma_between = math.sqrt(sigma2_between)
+                    if sigma_within is not None and sigma_within > 0:
+                        ratio = sigma_between / sigma_within
+                    feat_status = "ok"
 
-        status = "ok" if k >= 2 else "insufficient_sockets"
-        message = (
-            "Between-socket analysis completed."
-            if k >= 2
-            else f"At least 2 sockets are required for between-socket comparison (found {k})."
-        )
-
-        return {
-            "status": status,
-            "message": message,
-            "total_observations": total_n,
-            "socket_count": k,
-            "descriptive": {
-                "sockets": [asdict(s) for s in socket_stats],
-                "variance_between_socket_means": var_socket_means,
-                "std_between_socket_means": std_socket_means,
-            },
-            "variance_components": {
+            features_out[feat] = {
+                "status": feat_status,
+                "overall_mean": grand_mean,
+                "sensor_means": sensor_entries,
+                "descriptive_variance_of_sensor_means": desc_var_means,
                 "ms_between": ms_between,
                 "ms_within": ms_within,
                 "effective_group_size_n0": n0,
-                "estimated_between_socket_variance_component": sigma2_between_comp,
-                "estimator_note": (
-                    "One-way ANOVA random-effects component max(0, (MS_between - MS_within) / n0). "
-                    "Distinct from descriptive sample variance of socket means."
+                "between_sensor_variance": sigma2_between,
+                "within_sensor_variance": ms_within,
+                "between_sensor_std": sigma_between,
+                "within_sensor_std": sigma_within,
+                "between_to_within_ratio": ratio,
+                "between_gt_within": (
+                    sigma_between is not None
+                    and sigma_within is not None
+                    and sigma_between > sigma_within
                 ),
-            },
+            }
+
+        overall_status = "ok" if k >= 2 and all(
+            f["status"] == "ok" for f in features_out.values()
+        ) else "insufficient_data"
+
+        return {
+            "status": overall_status,
+            "message": (
+                "Between-sensor variance components estimated via unbalanced one-way random-effects ANOVA."
+                if overall_status == "ok"
+                else "Insufficient sensor/cycle replication to estimate all between-sensor components."
+            ),
+            "sensor_count": k,
+            "total_valid_observations": total_n,
+            "estimator": "Unbalanced one-way random-effects ANOVA: sigma2_between = max(0, (MS_between - MS_within) / n0)",
+            "assumptions": (
+                "Assumes independent sensor random effects across sensor_id and pooled within-sensor "
+                "error MS_within capturing cycle repeatability and reseating variation."
+            ),
+            "features": features_out,
         }
 
+    # ------------------------------------------------------------------ C. Socket-swap
     def analyze_socket_swap(
         self,
         *,
         socket_a: Optional[str] = None,
         socket_b: Optional[str] = None,
         run_id: Optional[str] = None,
-        event: Optional[str] = None,
+        event_type: Optional[str] = None,
+        feature: str = "baseline_mohm",
+        include_synthetic: bool = False,
         rows: Optional[List[Dict[str, Any]]] = None,
     ) -> Dict[str, Any]:
-        """C. Paired socket-swap analysis comparing the same device at Socket A and Socket B."""
-        obs = rows if rows is not None else self.fetch_observations(run_id=run_id, event=event)
+        """C. Paired Socket B - Socket A comparison with session, reseat, and missing-pair tracking."""
+        if feature not in THERMAL_FEATURES:
+            raise ValueError(f"Unsupported feature {feature!r}; expected one of {THERMAL_FEATURES}")
+
+        obs = rows if rows is not None else self._fetch_pilot_frames(
+            run_id=run_id,
+            event_type=event_type,
+            include_synthetic=include_synthetic,
+            valid_only=True,
+        )
         if not obs:
             return {
                 "status": "empty",
-                "message": "No observations matched the filter criteria.",
+                "message": "No valid observations matched the filter criteria.",
+                "feature": feature,
                 "socket_a": socket_a,
                 "socket_b": socket_b,
                 "difference_convention": "Socket B - Socket A",
+                "sockets": [],
                 "descriptive": {
                     "paired_count": 0,
                     "mean_paired_difference": None,
@@ -330,21 +430,35 @@ class PilotVarianceAnalyzer:
                     "variance_paired_difference": None,
                     "pairs": [],
                 },
+                "missing_count": 0,
                 "missing_measurements": [],
             }
 
-        available_sockets = sorted({str(r["socket_id"]) for r in obs})
+        by_socket: Dict[str, List[float]] = defaultdict(list)
+        for r in obs:
+            by_socket[str(r["socket_id"])].append(float(r[feature]))
+        socket_summary = [
+            {
+                "socket_id": sk,
+                "count": len(vals),
+                "mean": _mean(vals),
+                "sample_variance": _sample_variance(vals),
+                "sample_std": _sample_std(vals),
+            }
+            for sk, vals in sorted(by_socket.items())
+        ]
+
+        available_sockets = sorted(by_socket.keys())
         if socket_a is None or socket_b is None:
             if len(available_sockets) < 2:
                 return {
                     "status": "insufficient_sockets",
-                    "message": (
-                        f"Need at least 2 distinct sockets for socket-swap analysis "
-                        f"(found {available_sockets})."
-                    ),
+                    "message": f"Need at least 2 distinct sockets for socket-swap (found {available_sockets}).",
+                    "feature": feature,
                     "socket_a": available_sockets[0] if available_sockets else socket_a,
                     "socket_b": socket_b,
                     "difference_convention": "Socket B - Socket A",
+                    "sockets": socket_summary,
                     "descriptive": {
                         "paired_count": 0,
                         "mean_paired_difference": None,
@@ -352,6 +466,7 @@ class PilotVarianceAnalyzer:
                         "variance_paired_difference": None,
                         "pairs": [],
                     },
+                    "missing_count": 0,
                     "missing_measurements": [],
                 }
             socket_a = socket_a or available_sockets[0]
@@ -362,9 +477,11 @@ class PilotVarianceAnalyzer:
             return {
                 "status": "invalid_sockets",
                 "message": f"Socket A and Socket B must be distinct (got {socket_a!r}).",
+                "feature": feature,
                 "socket_a": socket_a,
                 "socket_b": socket_b,
                 "difference_convention": "Socket B - Socket A",
+                "sockets": socket_summary,
                 "descriptive": {
                     "paired_count": 0,
                     "mean_paired_difference": None,
@@ -372,28 +489,32 @@ class PilotVarianceAnalyzer:
                     "variance_paired_difference": None,
                     "pairs": [],
                 },
+                "missing_count": 0,
                 "missing_measurements": [],
             }
 
-        by_device_socket: Dict[str, Dict[str, List[float]]] = defaultdict(lambda: defaultdict(list))
+        by_sensor_socket: Dict[str, Dict[str, List[Dict[str, Any]]]] = defaultdict(lambda: defaultdict(list))
         for r in obs:
             sock = str(r["socket_id"])
             if sock in (socket_a, socket_b):
-                by_device_socket[str(r["device_id"])][sock].append(float(r["measurement_value"]))
+                by_sensor_socket[str(r["sensor_id"])][sock].append(r)
 
         pairs: List[SocketSwapPair] = []
-        missing: List[MissingSwapEntry] = []
+        missing: List[Dict[str, Any]] = []
 
-        for dev in sorted(by_device_socket.keys()):
-            sock_map = by_device_socket[dev]
-            vals_a = sock_map.get(socket_a, [])
-            vals_b = sock_map.get(socket_b, [])
-            if vals_a and vals_b:
+        for sid in sorted(by_sensor_socket.keys()):
+            sock_map = by_sensor_socket[sid]
+            rows_a = sock_map.get(socket_a, [])
+            rows_b = sock_map.get(socket_b, [])
+            if rows_a and rows_b:
+                vals_a = [float(x[feature]) for x in rows_a]
+                vals_b = [float(x[feature]) for x in rows_b]
                 mean_a = float(_mean(vals_a))
                 mean_b = float(_mean(vals_b))
                 pairs.append(
                     SocketSwapPair(
-                        device_id=dev,
+                        sensor_id=sid,
+                        device_id=int(rows_a[0]["device_id"]),
                         socket_a=socket_a,
                         socket_b=socket_b,
                         n_a=len(vals_a),
@@ -401,18 +522,22 @@ class PilotVarianceAnalyzer:
                         mean_a=mean_a,
                         mean_b=mean_b,
                         paired_difference=mean_b - mean_a,
+                        sessions_a=sorted({str(x["session_id"]) for x in rows_a}),
+                        sessions_b=sorted({str(x["session_id"]) for x in rows_b}),
+                        reseats_a=sorted({str(x["reseat_id"]) for x in rows_a}),
+                        reseats_b=sorted({str(x["reseat_id"]) for x in rows_b}),
                     )
                 )
             else:
                 present = [s for s in (socket_a, socket_b) if sock_map.get(s)]
                 absent = [s for s in (socket_a, socket_b) if not sock_map.get(s)]
                 missing.append(
-                    MissingSwapEntry(
-                        device_id=dev,
-                        present_sockets=present,
-                        missing_sockets=absent,
-                        observation_counts={socket_a: len(vals_a), socket_b: len(vals_b)},
-                    )
+                    {
+                        "sensor_id": sid,
+                        "present_sockets": present,
+                        "missing_sockets": absent,
+                        "observation_counts": {socket_a: len(rows_a), socket_b: len(rows_b)},
+                    }
                 )
 
         diffs = [p.paired_difference for p in pairs]
@@ -422,13 +547,10 @@ class PilotVarianceAnalyzer:
 
         if not pairs:
             status = "no_complete_pairs"
-            message = f"No devices had measurements in both {socket_a} and {socket_b}."
+            message = f"No sensors had valid measurements on both {socket_a} and {socket_b}."
         elif len(pairs) < 2:
             status = "insufficient_samples"
-            message = (
-                f"Only 1 paired device found between {socket_a} and {socket_b}; "
-                "SD of paired differences requires >= 2 paired devices."
-            )
+            message = f"Only 1 paired sensor found between {socket_a} and {socket_b}; need >= 2 pairs for SD."
         else:
             status = "ok"
             message = f"Socket-swap paired comparison completed for {socket_a} vs {socket_b}."
@@ -436,9 +558,11 @@ class PilotVarianceAnalyzer:
         return {
             "status": status,
             "message": message,
+            "feature": feature,
             "socket_a": socket_a,
             "socket_b": socket_b,
             "difference_convention": f"{socket_b} - {socket_a}",
+            "sockets": socket_summary,
             "descriptive": {
                 "paired_count": len(pairs),
                 "mean_paired_difference": mean_diff,
@@ -447,186 +571,406 @@ class PilotVarianceAnalyzer:
                 "pairs": [asdict(p) for p in pairs],
             },
             "missing_count": len(missing),
-            "missing_measurements": [asdict(m) for m in missing],
+            "missing_measurements": missing,
         }
 
-    def run_full_analysis(
+    # ------------------------------------------------------------------ D. Invalid windows & dropout
+    def analyze_dropouts_and_invalid_windows(
         self,
         *,
         run_id: Optional[str] = None,
-        event: Optional[str] = None,
+        event_type: Optional[str] = None,
+        socket_id: Optional[str] = None,
+        include_synthetic: bool = False,
+        attempted_rows: Optional[List[Dict[str, Any]]] = None,
+    ) -> Dict[str, Any]:
+        """D. Attempted-cycle denominator accounting for TS_POOR_FIT, TS_DROPOUT, and rejections."""
+        rows = attempted_rows if attempted_rows is not None else self._fetch_pilot_attempted(
+            run_id=run_id,
+            event_type=event_type,
+            socket_id=socket_id,
+            include_synthetic=include_synthetic,
+        )
+        if not rows:
+            return {
+                "status": "empty",
+                "total_attempted_windows": 0,
+                "valid_windows": 0,
+                "ts_poor_fit_count": 0,
+                "ts_dropout_count": 0,
+                "other_rejection_count": 0,
+                "overall_dropout_rate": None,
+                "overall_poor_fit_rate": None,
+                "per_sensor": [],
+            }
+
+        by_sensor: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+        for r in rows:
+            by_sensor[str(r["sensor_id"])].append(r)
+
+        per_sensor: List[Dict[str, Any]] = []
+        total_attempted = len(rows)
+        total_valid = 0
+        total_poor_fit = 0
+        total_dropout = 0
+        total_other_rej = 0
+
+        for sid in sorted(by_sensor.keys()):
+            s_rows = by_sensor[sid]
+            att = len(s_rows)
+            val = sum(1 for r in s_rows if bool(r["accepted"]))
+            poor = sum(1 for r in s_rows if bool(r["ts_poor_fit"]))
+            drop = sum(1 for r in s_rows if bool(r["ts_dropout"]))
+            other = sum(
+                1
+                for r in s_rows
+                if not bool(r["accepted"]) and not bool(r["ts_poor_fit"]) and not bool(r["ts_dropout"])
+            )
+            total_valid += val
+            total_poor_fit += poor
+            total_dropout += drop
+            total_other_rej += other
+            per_sensor.append(
+                {
+                    "sensor_id": sid,
+                    "attempted_windows": att,
+                    "valid_windows": val,
+                    "ts_poor_fit_count": poor,
+                    "ts_dropout_count": drop,
+                    "other_rejection_count": other,
+                    "dropout_rate": drop / att if att > 0 else None,
+                    "poor_fit_rate": poor / att if att > 0 else None,
+                }
+            )
+
+        return {
+            "status": "ok",
+            "total_attempted_windows": total_attempted,
+            "valid_windows": total_valid,
+            "ts_poor_fit_count": total_poor_fit,
+            "ts_dropout_count": total_dropout,
+            "other_rejection_count": total_other_rej,
+            "overall_dropout_rate": total_dropout / total_attempted if total_attempted > 0 else None,
+            "overall_poor_fit_rate": total_poor_fit / total_attempted if total_attempted > 0 else None,
+            "per_sensor": per_sensor,
+        }
+
+    # ------------------------------------------------------------------ 6 Dec Pilot Gate Evaluation
+    def evaluate_pilot_gate(
+        self,
+        *,
+        run_id: Optional[str] = None,
         socket_id: Optional[str] = None,
         socket_a: Optional[str] = None,
         socket_b: Optional[str] = None,
+        include_synthetic: bool = False,
     ) -> Dict[str, Any]:
-        """Run all three pilot analyses (within-socket, between-socket, socket-swap)."""
-        rows = self.fetch_observations(run_id=run_id, event=event, socket_id=socket_id)
-        swap_rows = (
-            rows
-            if socket_id is None
-            else self.fetch_observations(run_id=run_id, event=event)
+        """Run full Pilot Go/No-Go evaluation returning PASS, FAIL, or INSUFFICIENT DATA."""
+        valid_rows = self._fetch_pilot_frames(
+            run_id=run_id,
+            socket_id=socket_id,
+            include_synthetic=include_synthetic,
+            valid_only=True,
         )
+        attempted_rows = self._fetch_pilot_attempted(
+            run_id=run_id,
+            socket_id=socket_id,
+            include_synthetic=include_synthetic,
+        )
+
+        within = self.analyze_within_sensor(rows=valid_rows)
+        between = self.analyze_between_sensor(rows=valid_rows)
+        swap_rows = (
+            valid_rows
+            if socket_id is None
+            else self._fetch_pilot_frames(
+                run_id=run_id,
+                include_synthetic=include_synthetic,
+                valid_only=True,
+            )
+        )
+        socket_swap = self.analyze_socket_swap(
+            socket_a=socket_a,
+            socket_b=socket_b,
+            rows=swap_rows,
+        )
+        quality = self.analyze_dropouts_and_invalid_windows(attempted_rows=attempted_rows)
+
+        # CHECK 1: >= 3 distinct sensors
+        attempted_sensors = sorted({str(r["sensor_id"]) for r in attempted_rows})
+        valid_sensors = sorted({str(r["sensor_id"]) for r in valid_rows})
+        sensor_count = len(attempted_sensors) if attempted_sensors else len(valid_sensors)
+        check1_status = "PASS" if sensor_count >= 3 else "INSUFFICIENT DATA"
+
+        # CHECK 2: >= 20 attempted cycles per sensor
+        per_sensor_attempted: Dict[str, int] = {}
+        if attempted_rows:
+            for item in quality["per_sensor"]:
+                per_sensor_attempted[item["sensor_id"]] = int(item["attempted_windows"])
+        else:
+            for s in within["sensors"]:
+                per_sensor_attempted[s["sensor_id"]] = int(s["valid_cycles"])
+
+        min_cycles = min(per_sensor_attempted.values()) if per_sensor_attempted else 0
+        check2_status = (
+            "PASS"
+            if sensor_count >= 3 and per_sensor_attempted and min_cycles >= 20
+            else "INSUFFICIENT DATA"
+        )
+
+        # CHECK 3: Explicit reseating / multi-session evidence (>= 2 reseat/session states per sensor)
+        sensor_reseat_counts = {
+            s["sensor_id"]: int(s["reseat_count"]) for s in within["sensors"]
+        }
+        has_reseating = (
+            bool(sensor_reseat_counts)
+            and len(sensor_reseat_counts) >= 3
+            and all(cnt >= 2 for cnt in sensor_reseat_counts.values())
+        )
+        check3_status = "PASS" if has_reseating else "INSUFFICIENT DATA"
+
+        # CHECK 4: Feature completeness across all 3 thermal features
+        complete_features = [
+            feat
+            for feat in THERMAL_FEATURES
+            if between["features"][feat]["status"] == "ok"
+            and between["features"][feat]["between_sensor_std"] is not None
+            and between["features"][feat]["within_sensor_std"] is not None
+        ]
+        check4_status = "PASS" if len(complete_features) == len(THERMAL_FEATURES) else "INSUFFICIENT DATA"
+
+        # CHECK 5: Between-sensor spread > Within-sensor spread for each thermal feature
+        feature_spread_checks: Dict[str, Dict[str, Any]] = {}
+        all_spread_measurable = check4_status == "PASS"
+        spread_failures: List[str] = []
+        for feat in THERMAL_FEATURES:
+            f_data = between["features"][feat]
+            b_std = f_data["between_sensor_std"]
+            w_std = f_data["within_sensor_std"]
+            ratio = f_data["between_to_within_ratio"]
+            if b_std is None or w_std is None:
+                f_status = "INSUFFICIENT DATA"
+            elif b_std > w_std:
+                f_status = "PASS"
+            else:
+                f_status = "FAIL"
+                spread_failures.append(feat)
+            feature_spread_checks[feat] = {
+                "status": f_status,
+                "between_sensor_std": b_std,
+                "within_sensor_std": w_std,
+                "ratio": ratio,
+            }
+
+        if not all_spread_measurable:
+            check5_status = "INSUFFICIENT DATA"
+        elif spread_failures:
+            check5_status = "FAIL"
+        else:
+            check5_status = "PASS"
+
+        # CHECK 6: Data quality reporting (no invented thresholds)
+        check6_status = "REPORTED" if quality["total_attempted_windows"] > 0 else "INSUFFICIENT DATA"
+
+        # Final Pilot Gate decision rule:
+        # Data-sufficiency checks (1..4) must be satisfied before Check 5 can PASS or FAIL.
+        sufficiency_checks = (check1_status, check2_status, check3_status, check4_status)
+        if any(st == "INSUFFICIENT DATA" for st in sufficiency_checks):
+            decision = "INSUFFICIENT DATA"
+        elif check5_status == "FAIL":
+            decision = "FAIL"
+        elif all(st == "PASS" for st in (*sufficiency_checks, check5_status)):
+            decision = "PASS"
+        else:
+            decision = "INSUFFICIENT DATA"
+
         return {
             "generated_at": datetime.now(timezone.utc).isoformat(),
+            "origin_mode": "SYNTHETIC_SIMULATION" if include_synthetic else "PHYSICAL_BOARD_ONLY",
+            "include_synthetic": include_synthetic,
             "filters": {
                 "run_id": run_id or "ALL",
-                "event": event or "ALL",
                 "socket_id": socket_id or "ALL",
-                "socket_a": socket_a,
-                "socket_b": socket_b,
+                "socket_a": socket_swap.get("socket_a"),
+                "socket_b": socket_swap.get("socket_b"),
             },
-            "observation_count": len(rows),
-            "within_socket": self.analyze_within_socket(rows=rows),
-            "between_socket": self.analyze_between_socket(rows=rows),
-            "socket_swap": self.analyze_socket_swap(
-                socket_a=socket_a,
-                socket_b=socket_b,
-                rows=swap_rows if socket_a and socket_b else rows,
-            ),
+            "pilot_gate_decision": decision,
+            "checks": {
+                "check_1_sensor_count": {
+                    "status": check1_status,
+                    "required": ">= 3 distinct sensors",
+                    "observed_count": sensor_count,
+                    "sensors": attempted_sensors or valid_sensors,
+                },
+                "check_2_cycle_count": {
+                    "status": check2_status,
+                    "required": ">= 20 attempted cycles per sensor",
+                    "min_cycles_observed": min_cycles,
+                    "per_sensor_attempted": per_sensor_attempted,
+                },
+                "check_3_reseating": {
+                    "status": check3_status,
+                    "required": ">= 2 distinct reseat/session groups per sensor",
+                    "per_sensor_reseat_counts": sensor_reseat_counts,
+                },
+                "check_4_feature_completeness": {
+                    "status": check4_status,
+                    "required": list(THERMAL_FEATURES),
+                    "complete_features": complete_features,
+                },
+                "check_5_between_vs_within_spread": {
+                    "status": check5_status,
+                    "required": "Between-sensor std > Within-sensor std for all 3 thermal features",
+                    "features": feature_spread_checks,
+                },
+                "check_6_data_quality": {
+                    "status": check6_status,
+                    "note": "Reported descriptively without invented acceptance thresholds.",
+                    "summary": quality,
+                },
+            },
+            "within_sensor": within,
+            "between_socket_swap": socket_swap,
+            "between_sensor": between,
+            "quality": quality,
         }
 
     @staticmethod
-    def _fmt(val: Optional[float], digits: int = 6) -> str:
+    def _fmt(val: Optional[float], digits: int = 4) -> str:
         if val is None:
             return "N/A"
         return f"{val:.{digits}f}"
 
     @classmethod
-    def format_report(cls, report: Dict[str, Any]) -> str:
-        """Render a complete human-readable Markdown analysis report."""
+    def format_pilot_gate_report(cls, report: Dict[str, Any]) -> str:
+        """Render complete Pilot Gate + 3-feature variance + dropout + socket-swap report."""
         f = report["filters"]
-        w = report["within_socket"]
-        b = report["between_socket"]
-        s = report["socket_swap"]
+        checks = report["checks"]
+        within = report["within_sensor"]
+        between = report["between_sensor"]
+        swap = report["between_socket_swap"]
+        qual = report["quality"]
+
+        origin_banner = (
+            "SYNTHETIC SIMULATION (Software/PC-only — NOT physical hardware evidence)"
+            if report["include_synthetic"]
+            else "PHYSICAL BOARD ONLY (TS_SYNTHETIC frames strictly excluded)"
+        )
 
         lines: List[str] = [
-            "# Pilot Variance Analysis Report",
+            "# ThermoSeal Pilot Variance & 6 December Go/No-Go Gate Report",
             "",
+            f"- **PILOT GATE DECISION:** `{report['pilot_gate_decision']}`",
+            f"- **Data Origin Scope:** {origin_banner}",
             f"- **Generated At (UTC):** {report['generated_at']}",
-            f"- **Filters:** `run_id={f['run_id']}`, `event={f['event']}`, `socket_id={f['socket_id']}`",
-            f"- **Matched Observations:** {report['observation_count']}",
-            "",
-            "> **Note on Statistical Distinction:** Descriptive sample statistics (group means, sample variances, SDs, paired differences) are reported separately from formally estimated ANOVA variance components (`MS_within` repeatability and `sigma^2_between`).",
+            f"- **Filters:** `run_id={f['run_id']}`, `socket_id={f['socket_id']}`",
             "",
             "---",
             "",
-            "## A. Within-Socket Analysis (Device x Socket Repeatability)",
-            f"- **Status:** {w['status']} — {w['message']}",
+            "## Pilot Gate Checklist",
             "",
-            "### Descriptive Statistics (Per Device-Socket Group)",
+            "| Check | Requirement | Status | Details |",
+            "| --- | --- | --- | --- |",
+            f"| 1. Sensor Count | >= 3 distinct sensors | **{checks['check_1_sensor_count']['status']}** | Observed={checks['check_1_sensor_count']['observed_count']} ({', '.join(checks['check_1_sensor_count']['sensors']) or 'none'}) |",
+            f"| 2. Cycle Count | >= 20 attempted cycles/sensor | **{checks['check_2_cycle_count']['status']}** | Min cycles/sensor={checks['check_2_cycle_count']['min_cycles_observed']} |",
+            f"| 3. Reseating | >= 2 reseats/sessions per sensor | **{checks['check_3_reseating']['status']}** | Per-sensor reseats={json.dumps(checks['check_3_reseating']['per_sensor_reseat_counts'])} |",
+            f"| 4. Feature Completeness | All 3 thermal features estimable | **{checks['check_4_feature_completeness']['status']}** | Complete={len(checks['check_4_feature_completeness']['complete_features'])}/3 |",
+            f"| 5. Between > Within Spread | Between SD > Within SD (all 3 features) | **{checks['check_5_between_vs_within_spread']['status']}** | See feature table below |",
+            f"| 6. Data Quality | Dropout & poor-fit rates reported | **{checks['check_6_data_quality']['status']}** | Attempted={qual['total_attempted_windows']}, Valid={qual['valid_windows']}, Dropout={cls._fmt(qual['overall_dropout_rate'])} |",
             "",
-            "| Device | Socket | N | Mean | Sample Variance (s^2) | Sample Std Dev (s) | Status |",
-            "| --- | --- | ---: | ---: | ---: | ---: | --- |",
+            "---",
+            "",
+            "## Between-Sensor vs Within-Sensor Analysis (Unbalanced Random-Effects ANOVA)",
+            f"- **Estimator:** `{between['estimator']}`",
+            f"- **Assumptions:** {between.get('assumptions', 'N/A')}",
+            "",
+            "| Feature | Overall Mean | Between-Sensor SD | Within-Sensor SD | Between/Within Ratio | Gate Check |",
+            "| --- | ---: | ---: | ---: | ---: | --- |",
         ]
 
-        groups = w["descriptive"]["groups"]
-        if groups:
-            for g in groups:
-                lines.append(
-                    f"| {g['device_id']} | {g['socket_id']} | {g['count']} | "
-                    f"{cls._fmt(g['mean'])} | {cls._fmt(g['sample_variance'])} | "
-                    f"{cls._fmt(g['sample_std'])} | {g['status']} |"
-                )
-        else:
-            lines.append("| (none) | - | 0 | N/A | N/A | N/A | empty |")
+        c5 = checks["check_5_between_vs_within_spread"]["features"]
+        for feat in THERMAL_FEATURES:
+            fd = between["features"][feat]
+            c5f = c5[feat]
+            lines.append(
+                f"| `{feat}` | {cls._fmt(fd['overall_mean'], 2)} | "
+                f"{cls._fmt(fd['between_sensor_std'], 4)} | {cls._fmt(fd['within_sensor_std'], 4)} | "
+                f"{cls._fmt(fd['between_to_within_ratio'], 3)} | **{c5f['status']}** |"
+            )
 
-        w_vc = w["variance_components"]
         lines.extend(
             [
                 "",
-                "### Formally Estimated Variance Component (Within-Group Repeatability)",
-                f"- **Pooled Within-Group Repeatability Variance (`MS_within`):** `{cls._fmt(w_vc['pooled_within_repeatability_variance'])}`",
-                f"- **Pooled Within-Group Repeatability SD:** `{cls._fmt(w_vc['pooled_within_repeatability_std'])}`",
-                f"- **Total Degrees of Freedom (`df_within`):** `{w_vc['degrees_of_freedom']}` (across `{w_vc['eligible_groups']}` groups with N >= 2)",
-                "",
                 "---",
                 "",
-                "## B. Between-Socket Analysis",
-                f"- **Status:** {b['status']} — {b['message']}",
+                "## Within-Sensor Repeatability & Reseating Summary",
                 "",
-                "### Descriptive Statistics (Socket-Wise Summaries)",
-                "",
-                "| Socket | Observations (N) | Distinct Devices | Mean | Sample Variance (s^2) | Sample Std Dev (s) |",
-                "| --- | ---: | ---: | ---: | ---: | ---: |",
+                "| Sensor | Valid Cycles | Reseats | Baseline Mean (mOhm) | Baseline Within SD | Baseline Reseat SD | Gain Mean | Gain Within SD | Tau Mean (ms) | Tau Within SD |",
+                "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
             ]
         )
-
-        sockets = b["descriptive"]["sockets"]
-        if sockets:
-            for sk in sockets:
+        if within["sensors"]:
+            for s in within["sensors"]:
+                fb = s["features"]["baseline_mohm"]
+                fg = s["features"]["gain_mohm_per_mw"]
+                ft = s["features"]["tau_ms"]
                 lines.append(
-                    f"| {sk['socket_id']} | {sk['count']} | {sk['device_count']} | "
-                    f"{cls._fmt(sk['mean'])} | {cls._fmt(sk['sample_variance'])} | {cls._fmt(sk['sample_std'])} |"
+                    f"| {s['sensor_id']} | {s['valid_cycles']} | {s['reseat_count']} | "
+                    f"{cls._fmt(fb['mean'], 2)} | {cls._fmt(fb['within_sensor_std'], 3)} | {cls._fmt(fb['reseating_variation_std'], 3)} | "
+                    f"{cls._fmt(fg['mean'], 2)} | {cls._fmt(fg['within_sensor_std'], 3)} | "
+                    f"{cls._fmt(ft['mean'], 2)} | {cls._fmt(ft['within_sensor_std'], 3)} |"
                 )
         else:
-            lines.append("| (none) | 0 | 0 | N/A | N/A | N/A |")
+            lines.append("| (none) | 0 | 0 | N/A | N/A | N/A | N/A | N/A | N/A | N/A |")
 
-        b_desc = b["descriptive"]
-        b_vc = b["variance_components"]
         lines.extend(
             [
                 "",
-                f"- **Descriptive Variance Between Socket Means (`ddof=1`):** `{cls._fmt(b_desc['variance_between_socket_means'])}`",
-                f"- **Descriptive Std Dev Between Socket Means (`ddof=1`):** `{cls._fmt(b_desc['std_between_socket_means'])}`",
+                "---",
                 "",
-                "### Formally Estimated Variance Components (One-Way ANOVA Across Sockets)",
-                f"- **Mean Square Between Sockets (`MS_between`):** `{cls._fmt(b_vc['ms_between'])}`",
-                f"- **Mean Square Within Sockets (`MS_within`):** `{cls._fmt(b_vc['ms_within'])}`",
-                f"- **Effective Group Size (`n0`):** `{cls._fmt(b_vc['effective_group_size_n0'], 4)}`",
-                f"- **Estimated Between-Socket Variance Component (`sigma^2_between`):** `{cls._fmt(b_vc['estimated_between_socket_variance_component'])}`",
+                "## Per-Sensor Attempted Denominator & Dropout / Poor-Fit Accounting",
+                "",
+                "| Sensor | Attempted | Valid | TS_POOR_FIT | TS_DROPOUT | Other Rejects | Poor-Fit Rate | Dropout Rate |",
+                "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+            ]
+        )
+        if qual["per_sensor"]:
+            for ps in qual["per_sensor"]:
+                lines.append(
+                    f"| {ps['sensor_id']} | {ps['attempted_windows']} | {ps['valid_windows']} | "
+                    f"{ps['ts_poor_fit_count']} | {ps['ts_dropout_count']} | {ps['other_rejection_count']} | "
+                    f"{cls._fmt(ps['poor_fit_rate'], 4)} | {cls._fmt(ps['dropout_rate'], 4)} |"
+                )
+        else:
+            lines.append("| (none) | 0 | 0 | 0 | 0 | 0 | N/A | N/A |")
+
+        lines.extend(
+            [
                 "",
                 "---",
                 "",
-                "## C. Socket-Swap Analysis (Paired Device Comparison)",
-                f"- **Status:** {s['status']} — {s['message']}",
-                f"- **Paired Sockets:** `{s.get('socket_a')}` vs `{s.get('socket_b')}` (Difference = `{s.get('difference_convention')}`)",
+                f"## Socket-Swap Analysis ({swap.get('socket_a')} vs {swap.get('socket_b')}, Feature=`{swap.get('feature')}`)",
+                f"- **Status:** {swap['status']} — {swap['message']}",
+                f"- **Paired Count:** {swap['descriptive']['paired_count']} | "
+                f"**Mean Paired Diff ({swap.get('difference_convention')}):** `{cls._fmt(swap['descriptive']['mean_paired_difference'], 4)}` | "
+                f"**SD of Diffs:** `{cls._fmt(swap['descriptive']['std_paired_difference'], 4)}`",
                 "",
-                "### Descriptive Paired Comparison",
-                "",
-                "| Device | N (A) | N (B) | Mean (A) | Mean (B) | Paired Difference (B - A) |",
-                "| --- | ---: | ---: | ---: | ---: | ---: |",
+                "| Sensor | N (A) | N (B) | Mean (A) | Mean (B) | Paired Diff (B - A) | Sessions | Reseats |",
+                "| --- | ---: | ---: | ---: | ---: | ---: | --- | --- |",
             ]
         )
-
-        pairs = s["descriptive"]["pairs"]
+        pairs = swap["descriptive"]["pairs"]
         if pairs:
             for p in pairs:
+                sess_str = ",".join(sorted(set(p["sessions_a"]) | set(p["sessions_b"])))
+                res_str = ",".join(sorted(set(p["reseats_a"]) | set(p["reseats_b"])))
                 lines.append(
-                    f"| {p['device_id']} | {p['n_a']} | {p['n_b']} | "
-                    f"{cls._fmt(p['mean_a'])} | {cls._fmt(p['mean_b'])} | {cls._fmt(p['paired_difference'])} |"
+                    f"| {p['sensor_id']} | {p['n_a']} | {p['n_b']} | "
+                    f"{cls._fmt(p['mean_a'], 2)} | {cls._fmt(p['mean_b'], 2)} | "
+                    f"{cls._fmt(p['paired_difference'], 3)} | {sess_str} | {res_str} |"
                 )
         else:
-            lines.append("| (none) | 0 | 0 | N/A | N/A | N/A |")
-
-        s_desc = s["descriptive"]
-        lines.extend(
-            [
-                "",
-                f"- **Complete Paired Devices:** `{s_desc['paired_count']}`",
-                f"- **Mean Paired Difference:** `{cls._fmt(s_desc['mean_paired_difference'])}`",
-                f"- **Std Dev of Paired Differences (`ddof=1`):** `{cls._fmt(s_desc['std_paired_difference'])}`",
-                f"- **Variance of Paired Differences (`ddof=1`):** `{cls._fmt(s_desc['variance_paired_difference'])}`",
-                "",
-                "### Missing Measurements",
-            ]
-        )
-
-        missing = s.get("missing_measurements", [])
-        if missing:
-            lines.extend(
-                [
-                    "",
-                    "| Device | Present Sockets | Missing Sockets | Counts |",
-                    "| --- | --- | --- | --- |",
-                ]
-            )
-            for m in missing:
-                lines.append(
-                    f"| {m['device_id']} | {', '.join(m['present_sockets'])} | "
-                    f"{', '.join(m['missing_sockets'])} | {json.dumps(m['observation_counts'])} |"
-                )
-        else:
-            lines.append("- None (all observed devices in the selected pair had measurements on both sockets).")
+            lines.append("| (none) | 0 | 0 | N/A | N/A | N/A | - | - |")
 
         return "\n".join(lines) + "\n"
 
@@ -635,23 +979,23 @@ class PilotVarianceAnalyzer:
         output_path: Path | str,
         *,
         run_id: Optional[str] = None,
-        event: Optional[str] = None,
         socket_id: Optional[str] = None,
         socket_a: Optional[str] = None,
         socket_b: Optional[str] = None,
+        include_synthetic: bool = False,
         also_json: bool = True,
     ) -> Tuple[Path, Optional[Path], Dict[str, Any]]:
-        """Run analysis and export Markdown report (and optional JSON report) to disk."""
-        report = self.run_full_analysis(
+        """Run Pilot Gate evaluation and export Markdown + optional JSON reports."""
+        report = self.evaluate_pilot_gate(
             run_id=run_id,
-            event=event,
             socket_id=socket_id,
             socket_a=socket_a,
             socket_b=socket_b,
+            include_synthetic=include_synthetic,
         )
         dest = Path(output_path)
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(self.format_report(report), encoding="utf-8")
+        dest.write_text(self.format_pilot_gate_report(report), encoding="utf-8")
 
         json_path: Optional[Path] = None
         if also_json:
