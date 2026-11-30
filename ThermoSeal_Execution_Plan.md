@@ -201,3 +201,89 @@ VLSID_Report.pdf, pp. 1–2, defines ThermoSeal, its threat assumptions, evaluat
 
 Inputs still pending are the organizer’s implementation report template, deadline time zone, clarification about an early upload, exact NTC part number and lot labels, and actual board revision. The confirmed kit, thermistors and lab access are sufficient to schedule the first work session.
 
+
+---
+
+## Revised 4-Role Execution Addendum (30 Nov – 10 Dec)
+
+*Updated `2026-11-30` after LED Blinky passed on the `BGK-RA6E2` kit. Assigns one owner per role (`F`, `H`, `V`, `D`) around a single shared board, handles `4–5 Dec` online part lead times, and gates the `6 Dec` pilot on identity separation (not signal existence alone).*
+
+### A. Market checklist (30 Nov — plain-divider pilot & fault tests)
+
+Check the bag/marking of the in-hand thermistors first to confirm nominal $R_{25}$ (assumed `10 kΩ` below; if `4.7 kΩ`, substitute `4.7 kΩ` / `2.7 kΩ`).
+
+| Category | Exact item & rating | Qty | Purpose |
+| --- | --- | --- | --- |
+| Divider resistors | `10 kΩ`, `1%` metal film, `1/4 W` + `3.3 kΩ`, `1%` metal film, `1/4 W` | `10` each | Matched divider, optimal $R_{\text{NTC}}/3$ drive (`13.3 kΩ > 5 kΩ` DAC load), **`E1` fixed-resistor control**, spares |
+| Drift fault steps (`B3`) | `22 Ω`, `47 Ω`, `100 Ω`, `220 Ω`, `470 Ω`, `1%` metal film, `1/4 W` | `5` each | Stepped series resistance (`+0.2%` to `+4.7%` slow drift if lab decade box unavailable) |
+| Disconnect / step switch | `4-Way 2.54 mm DIP switch` (or `2×` `SS-12D00` SPDT slide switches) | `2` | Switched dropout (`C2`) + toggling drift steps cleanly on breadboard |
+| Breadboard | `830-point` solderless breadboard (+ `400-point` spare) | `2` | Primary test rig + backup |
+| Jumpers | `10 cm` Male-to-Male (`40-pin`) + `10 cm` Male-to-Female (`40-pin`) | `1` pack each | Direct fit into female `PMOD2` (`P014/DA0`) & Arduino `J6` (`P000/AN000`); short leads limit stray capacitance |
+| Sensor sockets (8 units + swap) | `2-pin 2.54 mm` screw terminal blocks (or machined 2.54 mm socket strip); label two **`S-A`** and **`S-B`** | `4` blocks | Repeatable remounting of `N01–N08` + mandatory **socket-swap check** |
+| USB data cable | Data-capable Micro-USB Type-B cable | `1` spare | `J8` J-Link + VCOM UART (confirm data lines, not charge-only) |
+| Fridge test (`Temp 2`) | Zip-lock bags (double-bag), silica gel desiccant packs, `1–2 m` twisted 2-core wire | `4` bags, `4` packs, `1–2 m` wire | Bagged NTC + cable inside refrigerator; `BGK-RA6E2` outside; log reference thermometer |
+
+### B. "Order today" online list (arrives 4–5 Dec — order regardless of pilot)
+
+| Item | Primary choice | Alternative choice | Qty | Notes |
+| --- | --- | --- | --- | --- |
+| 3.3 V Rail-to-Rail Op-Amp (DIP-8) | `MCP6002-E/P` or `MCP6002-I/P` (`1.8–6 V`, dual RRI/O, DIP-8) | `TLV2372IP` or `MCP6022-I/P` (**avoid `LM358`** — clips around `1.8 V` on 3.3 V supply) | `2–3` | Ch A = unity-gain DAC buffer (removes `5 kΩ` DAC load limit); Ch B = differential/bridge amp (`G = 10–15×`) |
+| Bridge trim, decoupling & protection | `10 kΩ` multi-turn trimpot (`3296W`) + `0.1 µF` (`104`) & `10 µF` ceramic caps + `1 kΩ` series protection resistor | Fixed `1%` gain resistors (`10 kΩ` / `100 kΩ` for `G = 10×`) + `BAT54S` Schottky clamp to `3.3 V`/`GND` | `2` trimpots, `10` caps | Keeps `P000/AN000` strictly within `0–3.3 V` even on sensor disconnect |
+| Low-$\delta$ NTCs / 2nd lot | `HaiWang MF52 4.7K 3600 1%` ($\delta \approx 2\text{ mW/K}$, $\tau \approx 7\text{–}12\text{ s}$) | `HaiWang MF58 4.7K 3435 1%` — *or same part number as in-hand beads from a 2nd supplier for Lot B* | `10` (`8` + `2` spares) | Solves weak `~1.4 LSB` signal & slow `15 s` recovery simultaneously |
+| 3.3 V USB–UART *(conditional only)* | `CP2102` 6-pin 3.3 V USB-TTL | `FT232RL` 3.3 V/5 V USB-TTL (jumper set to **3.3 V**) | `1` | `U3` (J-Link OB) already bridges `P411`/`P410` VCOM on `J8`; buy only if VCOM conflicts with debug |
+
+**Electrical assumptions for faculty mentor review before power-on:**
+1. **Open-circuit safety:** Power the op-amp strictly from the board `3.3 V` rail (never `5 V`) with a `1 kΩ` series resistor into `P000/AN000` so an open thermistor rails harmlessly inside `[0, 3.3 V]` and triggers `TS_DROPOUT`.
+2. **Fridge-temperature bridge saturation:** At `4–8 °C`, NTC resistance roughly doubles (`10 kΩ` → `~25 kΩ`). A fixed DC-coupled Wheatstone bridge with `G = 15×` will saturate at fridge temperature unless using either a **buffered low-$R$ divider** or **per-temperature bridge trim / AC coupling**. Confirm topology with mentor before wiring.
+3. **DAC & scope loading:** Plain divider total load must stay `>= 5 kΩ` across all temperatures and capacitive load `<= 50 pF` (use **10×** scope probes, never 1×).
+4. **Fridge cable capacitance:** `1 m` cable adds `~50–100 pF`; verify settling time on the scope with cable attached before fixing `settle_us`.
+
+### C. Revised schedule (30 Nov – 10 Dec, parts arriving 4–5 Dec)
+
+| Dates | Board owner | Parallel work (no-board roles active daily) | Exit gate |
+| --- | --- | --- | --- |
+| **30 Nov – 2 Dec** *(in-hand only)* | **F** | **F:** UART VCOM (`P411`/`P410`), paired Secure+NS FSP `6.1.0` build (internal `HOCO`, `>= 4 KB` Secure stack), `SSD` `0x08000000` read check, TRNG + Data Flash `b`, DAC/ADC loopback + `ts_afe_config`. **H:** Market run + online order today; log NTC specs/DMM $R_{25}$; book lab scope/DMM/fridge. **V:** PC serial receiver + unattended `E1`/`E2` loop logger + pilot variance script. **D:** Non-secure `C1` isolation harness + `B1` (no-TZ) project; email chairs; draft shot list. | Paired S+NS `.elf`/`.map`; UART frame on PC; `SSD` key read verified |
+| **3 Dec** | **D + F** (AM), **H + F** (PM) | **AM (no NTC needed):** Run `C1` isolation attack test & `B1` no-TZ build; log faults. **PM:** Bench Check 2 (fixed resistor + scope load/settling) & initial 1-NTC trace. | Real `C1`/`B1` logs saved; Bench Check 2 scope trace saved |
+| **4–5 Dec** *(online parts arrive)* | **H + F** | Wire `S-A`/`S-B` socket pair + low-$\delta$ NTCs or mentor-approved AFE. Run **Pilot Gate: `>= 3` sensors × `>= 20` cycles each**, with reseating **and** `S-A`/`S-B` socket swap. **V** scores pilot live; **D** logs runs/hashes. | `>= 60` dated pilot cycles with reseat & socket-swap labels |
+| **6 Dec** *(Go/No-Go)* | **All 4** | Pass iff between-sensor spread `>` within-sensor spread (reseat + socket swap included). Freeze NTC + AFE; if identity fails, retain controls, report limit, and continue authenticated acquisition + fault/isolation track. | Go/No-Go decision & frozen AFE logged |
+| **7–9 Dec** | **F + V** | Integrate TRNG `K` + Data Flash `b` + `LED1` (`P104`) alarm; run **unattended `E1` (`500×`) & `E2` (`500×`) loops**; start `B3` drift/dropout traces. | `500× E1` + `500× E2` logged; alarm & freshness verified |
+| **10 Dec** | **All 4** | **Minimum Demo Freeze:** Real NTC window → HMAC verified on PC → replay rejected → injected fault raises `LED1` alarm. Film uncut backup take. | Working on-board PoC demo locked before `11–15 Dec` study |
+
+### D. Firmware prep for drop-in conditioning (zero wire-format / verifier changes)
+
+- Keep `TSW1` (`thermoseal/PROTOCOL_V1.md`) and `thermoseal/host/verifier.py` unchanged.
+- Add a Secure-only `ts_afe_config` struct (`mode`, `r_series_ohm`, `v_ref_v`, `amp_gain`, `amp_offset_v`, `drive_low_code`, `drive_high_code`, `oversample_n` default `64`, `settle_us`) so switching from plain divider to op-amp conditioning changes only configuration, not protocol or PC code.
+- Implement `oversample_n` averaging inside `io.acquire()`, prepend a low-bias equilibrium block (`drive_low_code`) before high-bias steps to separate ambient drift from self-heating, and add a Secure-triggered unattended burst mode (`0 s` cooldown) for `E1`/`E2` loops.
+
+### E. Key provisioning step-by-step (literal proposal compliance)
+
+- **Primary (recommended if `SSD` read check passes):** Keep `BGK-RA6E2` in **`SSD` (Secure Software Development)** in the lab (never transition to `NSECSD` or `DPL`; treat `DPL` debug lock as the documented deployment assumption). Attribute 4 KB Data Flash (`0x08000000`) as Secure-only (`r_flash_hp`): block 0 stores `[magic | 32-byte K | CRC]`, remaining blocks store wear-leveled boot counter `b`. On first blank boot, Secure code generates `K` with hardware TRNG, writes Data Flash, and scrubs RAM (`ts_crypto_zeroize`). Outside runtime firmware, halt in Secure state via J-Link and dump `K` once into the PC verifier's gitignored local `.key` file (`halt` → `savebin <local_path>.key 0x08000000 0x20` → `go`). Verify via `C1` that Non-secure code and `ts_gw_copy_frame(..., (uint8_t*)0x08000000, ...)` fault / return `TS_GW_ERR_BAD_PTR`.
+- **Fallback (if `SSD` blocks J-Link read of `0x08000000`):** Generate `K` on PC (`os.urandom(32)`), program it at `0x08000000` via `J-Flash Lite` alongside the Secure image, and keep TRNG for excitation seeds/nonces. Test the `SSD` read on Day 1 with 32 dummy bytes before choosing fallback.
+- **Verify against FSP `6.1.0` & `62049837_1734507648.pdf` (do not guess):** Exact FSP `6.1.0` TRNG stack/API name for `R7FA6E2BB3CFM`, exact `r_flash_hp` Data Flash erase-block size so `b` updates never erase `K`, and `SSD` J-Link read permission.
+
+### F. Per-person task matrix (30 Nov – 10 Dec) & board slots
+
+| Role | 30 Nov – 2 Dec | 3 Dec | 4–6 Dec | 7–10 Dec |
+| --- | --- | --- | --- | --- |
+| **F** | **HAS BOARD:** UART VCOM, S+NS FSP build, `SSD` `0x08000000` test, TRNG+`b`, DAC/ADC + `ts_afe_config` | **BOARD (AM w/ D, PM w/ H):** `C1`/`B1` & Bench Check 2 | **BOARD (w/ H):** Pilot firmware/AFE tuning & `6 Dec` Go/No-Go | **BOARD (w/ V):** Secure HMAC + `LED1` alarm + `E1`/`E2` loops; `10 Dec` demo |
+| **H** | Market + Robu order today; NTC specs/DMM $R_{25}$; book scope/DMM/fridge; `S-A`/`S-B` jig + mentor AFE review | **BOARD (PM w/ F):** Bench Check 2 fixed resistor + scope | **BOARD (w/ F):** Assemble AFE; `3×20` pilot + reseat + `S-A`↔`S-B` swap | Build 8-sensor harness (`N01–N08`) & drift DIP jig; prep fridge cable |
+| **V** | PC serial receiver → `verifier.py` SQLite runner; unattended `E1`/`E2` counter; pilot variance script | Test serial + `E1`/`E2` scripts on synthetic loopback | Score pilot CSVs live; compute reseat & socket-swap spread for `6 Dec` | **BOARD (w/ F):** Run & verify `500× E1` + `500× E2`; cold-boot & replay checks |
+| **D** | Write Non-secure `C1` isolation harness + `B1` (no-TZ) project; email chairs; draft shot list | **BOARD (AM w/ F):** Run `C1` & `B1` isolation evidence (no NTC needed) | Update `claims.csv`, `runs.csv`, `components.csv`, `README.md` | Direct & film `10 Dec` uncut PoC video; verify playback on 2nd device |
+
+### G. Cheapest credible `E3` (reactive emulator) side task (after 10 Dec demo only)
+
+- **Owner:** Free teammate after `10 Dec` (`H` or `D`); zero board time before items 1–6 pass.
+- **Cheapest build:** Spare **ESP32** (built-in ADC + DAC) or **Arduino/RP2040 + `MCP4725` 12-bit DAC** (`~₹150–350`), sensing `P014` (`DA0`) and driving `P000` (`AN000`) through a `1 kΩ` series resistor (common GND, `0–3.3 V`) across swept delays (`50 µs` to `500 ms`) to find the detection breakdown latency. *(Alternative: `MCP41010` `10 kΩ` SPI digipot for slow-fit spoofing, noting `~75–125 Ω` wiper resistance limits µs injection.)*
+- **If unfinished by submission:** Mark physical `E3` as **deferred** in `claims.csv` and the final Limitations table; if adding offline time-shifted sensitivity, label it explicitly as *"offline sensitivity analysis (not physical reactive hardware)"*.
+
+### H. Daily 10-minute handoff template
+
+```markdown
+### Daily Handoff — YYYY-MM-DD (HH:MM)
+- **Latest working build:** `<git commit / FSP build ID>`
+- **Latest raw run:** `<run_id>` | `<path>` | SHA-256 `<first-12-hex>` | Outcome: `<PASS/FAIL + denominator>`
+- **Board owner now → next slot:** `<Owner>` until `<time>` → handoff to `<Next Owner>` at `<time>`
+- **Done today (F / H / V / D):** F: ... | H: ... | V: ... | D: ...
+- **Top blocker & owner:** `<exact issue + single owner>`
+- **Next 24h decision / check:** `<single check before next slot>`
+```
