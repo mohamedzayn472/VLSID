@@ -8,7 +8,7 @@ Maintain this log at the end of every lab or integration session (`ThermoSeal_Ex
 
 | Role | Scope | Assigned Member (Fill In) | Key Artifacts Owned |
 | --- | --- | --- | --- |
-| **F** | Firmware, FSP `6.1.0` S+NS TrustZone integration, TRNG/Data Flash provisioning, DAC/ADC/GPT/UART | *Pending name* | `thermoseal/firmware/`, target FSP projects, `.elf`/`.map`/build logs |
+| **F** | Firmware, FSP `6.6.0` (`e² studio 2026-07`, `GCC 13.2.1.arm-13-7`) S+NS TrustZone integration, TRNG/Data Flash provisioning, DAC/ADC/GPT/UART | *Pending name* | `thermoseal/firmware/`, target FSP projects, `.elf`/`.map`/build logs |
 | **H** | Analog hardware, parts procurement, socket/switch fixtures, lab instruments, fridge rig | *Pending name* | `thermoseal/templates/components.csv`, circuit schematics, scope traces |
 | **V** | PC verifier, serial capture, pilot ANOVA/spread analysis, `E1`/`E2` loops, identity/health tables | *Pending name* | `thermoseal/host/`, `runs.csv`, `identity.csv`, figure scripts |
 | **D** | Claims matrix, isolation test (`C1`/`B1`), chairs correspondence, video shoot, final report/upload | *Pending name* | `thermoseal/isolation/`, `thermoseal/docs/`, `claims.csv`, `implementation_report.md`, `README.md` |
@@ -26,6 +26,7 @@ Maintain this log at the end of every lab or integration session (`ThermoSeal_Ex
 | `2026-11-30` | Order conditional AFE (`MCP6002-E/P` + trim/protection) & low-$\delta$ NTCs (`MF52`/`MF58 4.7K`) today for `4–5 Dec` arrival | `NTCLE100E3` `10 kΩ` ($\delta=7\text{ mW/K}$) gives only `~1.3–2.2 LSB` direct self-heating; online lead time (`4–5 Dec`) overlaps `6 Dec` pilot gate. | **Active** | `H` |
 | `2026-11-30` | Primary key provisioning via `SSD` Data Flash TRNG + one-time J-Link `savebin` (`0x08000000`); PC-programmed key as fallback | Literally satisfies proposal ("TRNG-generated `K`, never reaches Normal World"); Day-1 `SSD` read check decides between primary and fallback. | **Pending Day-1 check** | `F` |
 | `2026-11-30` | Defer `E3` (reactive emulator) until after `10 Dec` minimum demo | Protects single-board schedule for higher-priority pilot (`6 Dec`), `E1`/`E2`, and 8-unit/fridge studies; report as deferred if unfinished. | **Active** | `D` / `H` |
+| `2026-11-30` | Pin target toolchain to `e² studio 2026-07` + `FSP 6.6.0` + `GCC ARM Embedded 13.2.1.arm-13-7` | Matches the installed build environment and verified `BGK-RA6E2` LED1 Blinky project; portable `thermoseal/firmware/*.c` has zero FSP dependencies. Verified in `FSP 6.6.0` headers: `r_flash_hp` (`64 B` erase / `4 B` write), `R_TRNG`/`HW_SCE_RNG_Read()`, runtime IDAU via `R_BSP_SecurityInit()` (`BSP_FEATURE_TZ_HAS_DLM == 0`), and external `P014` <-> `P000` loopback jumper required. | **Pinned (S+NS build pending)** | `F` / `D` |
 
 ---
 

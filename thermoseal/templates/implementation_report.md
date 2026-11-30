@@ -18,7 +18,7 @@ Working report for the accepted VLSID 2027 implementation. Transfer the sections
   - Non-secure UART: `SCI0` (`P411` TXD0 / `P410` RXD0) wired to J-Link OB `U3` (`R7FA4M2AD3CFL`) for USB VCOM over `J8` (also bridged to `PMOD2` pins 2/3 via closed `E46`/`E47`).
   - Clocks: `Y1` (24 MHz XTAL) is **DNF** in BOM; configure FSP clocks with internal **HOCO** (`Y2` 32.768 kHz fitted).
 - **Wire protocol & Secure boundary:** Specified in `PROTOCOL_V1.md` (`TSW1`, 40-byte header + `4 * count` samples + 32-byte HMAC-SHA-256) and `SECURITY_REVIEW.md`. `ts_probe()` and `ts_gw_copy_frame()` zeroize working window structs and staged frames on completion and scrub partial buffers on failure so zero unauthenticated bytes leave Secure RAM. `ts_analyze()` gates CUSUM updates on `TS_ID_MISMATCH` so an impostor presentation preserves existing drift state.
-- **Target FSP build status:** **Pending toolchain** (`e² studio` + `FSP 6.1.0` + `arm-none-eabi-gcc` `13.3.1.arm-13-24` / `13.2` + SEGGER J-Link not installed on this PC). Budget `>= 4 KB` Secure stack (`ts_analyze` uses `2,048 B` for sample arrays + `~552 B` `ts_window`).
+- **Target FSP build status:** **Pending target S+NS build** (pinned to `e² studio 2026-07` + `FSP 6.6.0` + `arm-none-eabi-gcc 13.2.1.arm-13-7` + bundled SEGGER J-Link; not installed on host verification laptop). Budget `>= 4 KB` Secure stack (`ts_analyze` uses `2,048 B` for sample arrays + `~552 B` `ts_window`).
 
 ## Evaluation
 
@@ -28,7 +28,7 @@ All results below are **synthetic / host software verification only** and provid
 | --- | --- | --- | --- | --- |
 | Identity under reseating and temperature change (`C2`, `C3`) | **Pending physical**; synthetic 8-unit pipeline check (`room` & `+45 Ω` `temp2_shifted`) | `SYN-CTL-V1` (synthetic only) | Synthetic `room` valid-only: FAR `9/112` (`8.04%`), FRR `2/16` (`12.5%`), EER `0.0804`; full w/ invalid controls: FAR `9/224`, FRR `18/32`, EER `0.50`; `temp2_shifted`: FAR `20/112`, FRR `3/16` | **Synthetic only** (enlarged `345–450 Ω/mW` gains); real NTC part, lot provenance, reseating, and physical temperature data pending |
 | Slow drift and dropout detection (`C2`, `B3`, `E1`) | **Pending physical**; synthetic `+10 Ω/step`, `1,000`-window clean run, `dropout`, `fixed_resistor` | `SYN-PRE-20261130`, `SYN-CTL-V1` (synthetic only) | Synthetic `+10 Ω/step` (onset win 11): CUSUM win `14` vs fixed `+50 Ω` win `16` / `+100 Ω` win `20`; `1,000`-win clean FA: `11/1000` (`1.1%`); `dropout` & `fixed_resistor` flagged `poor_fit` | **Synthetic only**; `11/1000` reflects uncalibrated toy spread/allowance; physical stepped-resistor, switched-dropout, and 500-trial `E1`/`E2` series pending |
-| Acquisition isolation and authenticated records (`C1`, `B1`, `B2`) | **Pending target FSP build & board**; host C RFC 4231, CMSE pointer bounds, SQLite replay | `SYN-REF-V1`, `SYN-PRE-20261130` (host C + Python only) | `7/7` RFC 4231 HMAC checks pass; `normal.bin` SHA-256 `ecf8958b...` identical in C & Python; Secure/overlap/wraparound pointers & stale/tampered frames rejected without advancing state | Host mock (`mock_ns_check`), not on-chip SAU/IDAU enforcement; target FSP 6.1.0 build (`B1`) and physical `E2`/`E3`/`E4` pending |
+| Acquisition isolation and authenticated records (`C1`, `B1`, `B2`) | **Pending target FSP build & board**; host C RFC 4231, CMSE pointer bounds, SQLite replay | `SYN-REF-V1`, `SYN-PRE-20261130` (host C + Python only) | `7/7` RFC 4231 HMAC checks pass; `normal.bin` SHA-256 `ecf8958b...` identical in C & Python; Secure/overlap/wraparound pointers & stale/tampered frames rejected without advancing state | Host mock (`mock_ns_check`), not on-chip SAU/IDAU enforcement; target FSP 6.6.0 build (`B1`) and physical `E2`/`E3`/`E4` pending |
 
 ## Cost and reproducibility
 
@@ -43,6 +43,6 @@ All results below are **synthetic / host software verification only** and provid
 
 - [ ] Confirm committee report template, `21 Dec 2026 11:59 PM` time zone, and whether early-December START upload is required.
 - [ ] Assign team role owners (`F`, `H`, `V`, `D`) and record BGK-RA6E2 PCB revision, NTC part number, and lot labels.
-- [ ] Install `setup_fsp_v6_1_0_e2s_v2025-07.exe` + `arm-none-eabi-gcc` + SEGGER J-Link; generate and compile paired Secure + Non-secure FSP projects without board attached.
+- [ ] Generate and compile paired Secure + Non-secure FSP `6.6.0` (`e² studio 2026-07` / `arm-none-eabi-gcc 13.2.1.arm-13-7`) projects without board attached.
 - [ ] Complete Bench Checks 1–3 (board/UART bring-up, fixed-resistor divider + scope loading, 5-cycle NTC heating/cooling + reseat pilot).
 - [ ] Film continuous on-board video (board label, real probe window, PC verifier verdict, controlled fault + `LED1` alarm), verify exports on a second device, scrub any live keys, and archive submission bundle + receipt.

@@ -18,7 +18,7 @@
 | Schematic & BOM pinout mapping (`BGK-RA6E2`) | **Done** | Verified from `QC Beginner Kit_SCH-20240416.pdf` & `QC Beginner Kit_BOM.csv`; documented in `thermoseal/BOARD_HANDOFF.md` |
 | Initial board bring-up (**LED Blinky**) | **Done (Board-verified)** | LED Blinky passed on `BGK-RA6E2` (confirms `F`'s toolchain, USB data cable, J-Link OB, and `HOCO` clock setup) |
 | Team roles (`F/H/V/D`) & board-slot schedule (`30 Nov – 10 Dec`) | **Active** | One owner per role (`F`, `H`, `V`, `D`); single-board access scheduled in [ThermoSeal_Execution_Plan.md](ThermoSeal_Execution_Plan.md) |
-| Target RA6E2 FSP `6.1.0` TrustZone S+NS build & provisioning | **In Progress (`F`)** | UART VCOM, paired S+NS build, `SSD` `0x08000000` key read test, TRNG + Data Flash `b`, `ts_afe_config` oversampling |
+| Target RA6E2 FSP `6.6.0` TrustZone S+NS build & provisioning | **In Progress (`F`)** | UART VCOM, paired S+NS build (`e² studio 2026-07` + `GCC 13.2.1.arm-13-7`), `SSD` `0x08000000` key read test, `R_TRNG` + `r_flash_hp` `b`, `ts_afe_config` oversampling |
 | NTC order code/lots, market parts & conditioning order | **Pending (`H`)** | Market trip + online order (`4–5 Dec` ETA) active today; confirm in-hand NTC part code & lots (`N01–N08`) |
 | Pilot Gate (`6 Dec`), Minimum Demo (`10 Dec`) & Evaluation (`C1–C3`, `B1–B3`, `E1–E4`) | **Pending Bench** | Pilot: `3` sensors × `20` cycles + reseat + socket swap (`S-A`/`S-B`); Demo: `10 Dec`; `E3` only after `10 Dec` |
 
@@ -41,7 +41,7 @@
 There is **one `BGK-RA6E2` board**; only the scheduled board owner holds hardware while the other 3 teammates work in parallel. Full checklists & technical notes are in [ThermoSeal_Execution_Plan.md](ThermoSeal_Execution_Plan.md#revised-4-role-execution-addendum-30-nov--10-dec).
 
 ### Immediate Parallel Work (`30 Nov – 2 Dec`)
-- [ ] **F (HAS BOARD):** UART VCOM (`P411`/`P410` -> `J8`), paired TrustZone Secure + Non-secure bare-metal FSP `6.1.0` build (internal `HOCO`, `>= 4 KB` Secure stack, only `window.c`/`capture.c`/`hmac_sha256.c`/`gateway.c` in Secure), `SSD` `0x08000000` J-Link read check (TRNG primary vs. PC-generated fallback), TRNG + Data Flash `b`, and DAC/ADC loopback with `ts_afe_config` (`oversample_n`, low-bias vs. high-bias differential baseline).
+- [ ] **F (HAS BOARD):** UART VCOM (`P411`/`P410` -> `J8`), paired TrustZone Secure + Non-secure bare-metal FSP `6.6.0` build (`e² studio 2026-07`, `GCC 13.2.1.arm-13-7`, internal `HOCO`, `>= 4 KB` Secure stack, only `window.c`/`capture.c`/`hmac_sha256.c`/`gateway.c` in Secure), `SSD` `0x08000000` J-Link read check (TRNG primary vs. PC-generated fallback), `R_TRNG` + `r_flash_hp` Data Flash `b`, and DAC/ADC physical loopback (`P014` <-> `P000`) with `ts_afe_config` (`oversample_n`, low-bias vs. high-bias differential baseline).
 - [ ] **H (NO BOARD):** Run today's market checklist + place online order for conditional parts (`4–5 Dec` ETA: `MCP6002` + bridge trim/protection + low-$\delta$ NTCs / 2nd lot); log in-hand NTC part code/DMM $R_{25}$ in `thermoseal/templates/components.csv`; book lab scope/DMM/fridge; prep `S-A`/`S-B` socket jig & fridge zip-lock/desiccant cable; get faculty mentor review of conditioning topology.
 - [ ] **V (NO BOARD):** Build PC serial frame receiver → `verifier.py` SQLite logger, unattended `E1`/`E2` trial-counter script, and pilot within-vs-between + socket-swap variance script.
 - [ ] **D (Phase 1 No-Board Complete — Ready for 3 Dec AM):**
@@ -91,7 +91,7 @@ python -B .\thermoseal\host\run_synthetic_controls.py --output .\thermoseal\evid
 | Path | Purpose |
 | --- | --- |
 | [ThermoSeal_Execution_Plan.md](ThermoSeal_Execution_Plan.md) | Full schedule + **4-role addendum (30 Nov–10 Dec), market/online lists, AFE prep, key provisioning, E3 plan** |
-| [thermoseal/BOARD_HANDOFF.md](thermoseal/BOARD_HANDOFF.md) | FSP `6.1.0` setup, schematic-verified pin/jumper/clock table, missing toolchain list, and bench checks 1–3 |
+| [thermoseal/BOARD_HANDOFF.md](thermoseal/BOARD_HANDOFF.md) | FSP `6.6.0` (`e² studio 2026-07` / `GCC 13.2.1.arm-13-7`) setup, schematic-verified pin/jumper/clock table, and bench checks 1–3 |
 | [thermoseal/PROTOCOL_V1.md](thermoseal/PROTOCOL_V1.md) | Frozen `TSW1` wire format, scaling, `normal.bin` reference trace, and SQLite freshness contract |
 | [thermoseal/SECURITY_REVIEW.md](thermoseal/SECURITY_REVIEW.md) | TrustZone resource permission matrix, CMSE bounds review, and `B1–B3` / `E1–E4` status |
 | [thermoseal/README.md](thermoseal/README.md) | Laptop preflight, `verifier.py`, and `identity.py` usage |

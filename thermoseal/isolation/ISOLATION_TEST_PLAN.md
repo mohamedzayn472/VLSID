@@ -20,7 +20,7 @@ gcc -std=c11 -O2 -Wall -Wextra -Werror thermoseal/firmware/window.c thermoseal/f
 
 ## 2. Baseline `B1` — Flat Project (No TrustZone) (`ISO-B1-20261203`)
 
-1. Create or reuse a **flat (non-TrustZone)** RA6E2 FSP `6.1.0` project targeting `board.bgk_ra6e2` / `R7FA6E2BB3CFM` with UART VCOM (`SCI0` `P411`/`P410`).
+1. Create or reuse a **flat (non-TrustZone)** RA6E2 FSP `6.6.0` (`e² studio 2026-07`, `GCC 13.2.1.arm-13-7`) project targeting `board.bgk_ra6e2` / `R7FA6E2BB3CFM` with UART VCOM (`SCI0` `P411`/`P410`).
 2. Write a **non-secret dummy 32-bit marker** (e.g., `0xDEADBEEF`, **never a real key**) to the Data Flash test slot (`0x08000000`).
 3. Populate `ts_iso_targets` from FSP CMSIS headers (`R_ADC0`, `R_DAC`, `R_GPT0`, `R_PFS`) and link `isolation_test.c` directly.
 4. Run `ts_iso_run_all(&targets, &b1_ops, 0, &summary)`.

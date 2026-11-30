@@ -10,9 +10,9 @@
 
 | Resource | Owner | Peripheral / Artifact | Access Policy | Current Verification Status |
 | --- | --- | --- | --- | --- |
-| Analog excitation DAC | **Secure** | `DAC12` / `P014` (`DA0`, `PMOD2` pin 10) | Secure-only pin & peripheral attribution (SAU/IDAU + PmnPFS) | Designed; pending FSP 6.1.0 project generation & board test |
-| Analog sense ADC | **Secure** | `ADC12` (`AN000` / `P000`, `J6` pin 1) | Secure-only peripheral & interrupt attribution | Designed; pending FSP 6.1.0 project generation & board test |
-| Acquisition timer & DMA | **Secure** | `GPT` timer + `DTC` (if used) | Secure-only timer, event link, and DTC source/dest descriptors | Designed; pending FSP 6.1.0 project generation & board test |
+| Analog excitation DAC | **Secure** | `DAC12` / `P014` (`DA0`, `PMOD2` pin 10) | Secure-only pin & peripheral attribution (SAU/IDAU + PmnPFS) | Designed; pending FSP 6.6.0 project generation & board test |
+| Analog sense ADC | **Secure** | `ADC12` (`AN000` / `P000`, `J6` pin 1) | Secure-only peripheral & interrupt attribution | Designed; pending FSP 6.6.0 project generation & board test |
+| Acquisition timer & DMA | **Secure** | `GPT` timer + `DTC` (if used) | Secure-only timer, event link, and DTC source/dest descriptors | Designed; pending FSP 6.6.0 project generation & board test |
 | Raw samples & fit workspace | **Secure** | `ts_window` stack buffer, `ts_gateway.last_frame` | Never mapped to NS; `ts_probe()` & `ts_gw_copy_frame()` zeroize after use | **Host C verified** (`capture.c`, `gateway.c`, `check_firmware.c`) |
 | Device key `K` & TRNG | **Secure** | Per-device 32-byte key + hardware entropy | Never leaves Secure RAM/flash; never logged or exposed via NSC | Designed (portable `hmac_sha256.c` tested; target key provider pending) |
 | Persistent boot counter `b` | **Secure** | 4 KB Data Flash monotonic state | Updated & durably committed before `ts_start()` sets `ready = 1`; fails closed on exhaustion | **Host C mocked & verified** (`check_firmware.c`); target flash driver pending |
@@ -41,7 +41,7 @@ Verified natively under `gcc -std=c11 -O2 -Wall -Wextra -Werror` via `host/check
 
 | ID | Description | Current Evidence Basis | Remaining Gap |
 | --- | --- | --- | --- |
-| **C1** | TrustZone-owned analog path & isolation | Portable C NSC gateway + bounds checks (`check_firmware.c`) | Paired FSP 6.1.0 TrustZone build & benign on-board isolation check (**B1**) |
+| **C1** | TrustZone-owned analog path & isolation | Portable C NSC gateway + bounds checks (`check_firmware.c`) | Paired FSP 6.6.0 TrustZone build & benign on-board isolation check (**B1**) |
 | **C2** | Shared thermal signature for identity & drift | Portable C `ts_analyze()` + synthetic 8-unit/CUSUM runs (`controls-v1`) | Real NTC pilot & held-out physical sessions on `BGK-RA6E2` |
 | **C3** | Repeatability, FAR/FRR, lot coverage | Synthetic pipeline check only (`controls-v1`; `identity.py` tests) | Physical NTC part/lot inventory, reseating, two-temperature study |
 | **B1** | No-TrustZone vs ThermoSeal isolation | Pending FSP generation | Paired target builds & benign conformance test on board |
