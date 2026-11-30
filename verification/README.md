@@ -1,13 +1,13 @@
 # ThermoSeal V (NO BOARD) — Secure TSW1 Verification, E1/E2 Attack Trials & Pilot Gate
 
-PC-side verification, USB VCOM / simulated receiver, unattended E1/E2 security attack automation, and 3-feature Pilot Go/No-Go statistical variance engine built around the canonical ThermoSeal `TSW1` protocol (`../VLSID-main/thermoseal/host/verifier.py` and `../VLSID-main/thermoseal/firmware/window.c`).
+PC-side verification, USB VCOM / simulated receiver, unattended E1/E2 security attack automation, and 3-feature Pilot Go/No-Go statistical variance engine built around the canonical ThermoSeal `TSW1` protocol (`thermoseal/host/verifier.py` and `thermoseal/firmware/window.c`).
 
 ---
 
 ## Folder Structure
 
 ```text
-NO_BOARD_PC_TEST/
+verification/
 ├── __init__.py              # Package export root
 ├── pyproject.toml           # Packaging & pytest configuration
 ├── main.py                  # Desktop GUI & CLI entry point
@@ -15,98 +15,115 @@ NO_BOARD_PC_TEST/
 ├── verifier.py              # Wrapper around canonical thermoseal/host/verifier.py
 ├── serial_receiver.py       # USB VCOM / file / stdin / simulated binary & line receiver
 ├── database.py              # SQLite persistence (isolation_level=None, migrations, per-run queries)
-├── simulator.py             # C-backed (window.c) TSW1 binary frame & attack generator
+├── simulator.py             # C-backed (window.c) TSW1 simulator using shared persistent DLL cache
 ├── unattended_trials.py     # Persistent E1 (fixed-resistor) & E2 (replay) attack runner
-├── pilot_variance.py        # 3-feature within/between-sensor ANOVA, dropout, & Pilot Gate
+├── pilot_variance.py        # 3-feature within/between-sensor ANOVA, socket-swap & Pilot Gate
 ├── dashboard.py             # Tkinter + Matplotlib desktop GUI
 ├── config.py                # Paths, security key loading, transport, & serial settings
 ├── logger.py                # Rotating file & console logging
 ├── requirements.txt         # Runtime & test dependencies
 ├── README.md                # Usage & USB VCOM / SCI0 board-integration guide
-├── database/                # SQLite databases & logs
+├── database/                # SQLite databases & logs (gitignored)
 ├── data/                    # Captured/simulated TSW1 binary & hex files
-├── exports/                 # Exported CSVs (frames, rejects, attempted_windows)
-├── reports/                 # Exported Pilot Gate Markdown & JSON reports
-└── tests/                   # Automated pytest security, receiver, DB, E1/E2, & stats suite
+├── exports/                 # Exported CSVs (gitignored)
+├── reports/                 # Exported Pilot Gate Markdown & JSON reports (gitignored)
+└── tests/                   # Automated pytest test suite
 ```
 
 ---
 
 ## Installation
 
-Use Python 3.10+ with Tkinter support. Commands below use relative paths (no hardcoded drive paths).
+Use Python 3.10+ with Tkinter support. All commands below run from the repository root using repository-relative paths.
 
 ```powershell
-# From repository root (recommended package mode)
-python -m pip install -r NO_BOARD_PC_TEST/requirements.txt
-
-# Or inside NO_BOARD_PC_TEST/.venv
-.\NO_BOARD_PC_TEST\.venv\Scripts\python.exe -m pip install -r NO_BOARD_PC_TEST/requirements.txt
+# Install package dependencies
+python -m pip install -r verification/requirements.txt
 ```
 
 ---
 
-## Running (PC-Only Simulation Mode)
+## Running (Package & CLI Execution)
 
 From the repository root:
 
 ```powershell
+# Show CLI help
+python -m verification.main --help
+
 # Launch Desktop GUI
-python -m NO_BOARD_PC_TEST.main
+python -m verification.main
 
 # Run complete no-board TSW1 Pilot Gate + E1/E2 attack demo
-python -m NO_BOARD_PC_TEST.main --demo
+python -m verification.main --demo
 
 # Run Pilot Gate evaluation on stored physical-board frames (excludes TS_SYNTHETIC)
-python -m NO_BOARD_PC_TEST.main --analyze
+python -m verification.main --analyze
 
 # Run Pilot Gate evaluation including synthetic simulation frames
-python -m NO_BOARD_PC_TEST.main --analyze --include-synthetic
+python -m verification.main --analyze --include-synthetic
 
 # Verify a single canonical TSW1 .bin fixture
-python -m NO_BOARD_PC_TEST.main --receive-file VLSID-main/thermoseal/evidence/synthetic/preflight-20261130/normal.bin --device 1
+python -m verification.main --receive-file thermoseal/evidence/synthetic/preflight-20261130/normal.bin --device 1
 ```
 
-From inside `NO_BOARD_PC_TEST/`:
-
-```powershell
-.\.venv\Scripts\python.exe main.py --demo
-```
+Direct script execution (`python verification/main.py --help`) is also supported without depending on the current working directory.
 
 ---
 
 ## Running Automated Tests
 
-```powershell
-# From repository root
-.\NO_BOARD_PC_TEST\.venv\Scripts\pytest.exe NO_BOARD_PC_TEST/tests -v
+From the repository root:
 
-# Or from inside NO_BOARD_PC_TEST/
-.\.venv\Scripts\pytest.exe -v
+```powershell
+python -m pytest verification/tests -v
 ```
 
 ---
 
-## Key Management & Security Rules
+## Shared Persistent DLL Cache & Windows Behavior
 
-- **Canonical TSW1 binary layout**: 40-byte little-endian header (`TSW1`, version `1`, flags, sample count `1..128`, `device`, `boot`, `sequence`, `challenge`, `interval_us`, `baseline_mohm`, `gain_mohm_per_mw`, `tau_ms`), `4 * count` bytes of `(drive, adc)` pairs (`0..4095`), and trailing 32-byte `HMAC-SHA-256`.
-- **Real-board mode (`--board`)**:
-  - Strictly blocks `PUBLIC_FIXTURE_KEY` (`0x00..0x1f`).
-  - Requires a dedicated 32-byte key supplied via `--key-file <path>` or environment variable `THERMOSEAL_DEVICE_KEY_HEX` (64 hex characters).
-  - Secret keys are never logged or stored in SQLite.
-- **`TS_SYNTHETIC` separation**: Synthetic frames are marked `synthetic=1` in SQLite and **excluded** from real Pilot Gate decisions unless `--include-synthetic` is explicitly passed for PC simulation.
+`TSW1Simulator` compiles `thermoseal/firmware/window.c` into a native shared library (`tsw1_window.dll` on Windows, `tsw1_window.so` on POSIX) stored in a **shared persistent platform user cache** outside the repository and outside `pytest` temporary directories:
+
+- **Windows default:** `%LOCALAPPDATA%\ThermoSeal\cache\native\<os>-<arch>-<compiler>-<build_version>-<src_hash>\tsw1_window.dll`
+- **Linux/macOS default:** `${XDG_CACHE_HOME:-~/.cache}/thermoseal/native/<os>-<arch>-<compiler>-<build_version>-<src_hash>/tsw1_window.so`
+- **Override:** set `THERMOSEAL_CACHE_DIR` if a custom shared directory is desired.
+
+On Windows, `ctypes.CDLL` retains a loaded DLL in process memory until process exit, so attempting to delete a DLL from a `pytest` `tmp_path` causes `PermissionError: [WinError 5]`. To prevent this:
+1. The DLL is compiled once into the shared user cache and reused across simulator instances and test runs.
+2. `TSW1Simulator` supports deterministic cleanup via `close()` and `with TSW1Simulator(...) as sim:` (joining worker threads and releasing instance state without deleting the shared DLL).
 
 ---
 
-## Board-Integration Workflow (BGK-RA6E2 USB VCOM / SCI0)
+## Pilot Gate Mandatory Criteria (Including Socket-Swap)
 
-Per `VLSID-main/thermoseal/BOARD_HANDOFF.md`:
-1. **Hardware UART (`SCI0`)**: MCU pins `P411` (`TXD0`) / `P410` (`RXD0`) route through the on-board J-Link OB (`U3`) to **USB Virtual COM (`J8` Micro-USB B)**.
-2. **Baud & Line Framing**: Default `115200` baud, 8N1.
-   - Recommended wire framing from Non-secure UART task: **2-byte little-endian length prefix (`uint16_t`) followed by the exact `72 + 4 * count` binary `TSW1` bytes** returned by the TrustZone NSC copy service, OR `TSW1HEX:<hex>\n` / `TSW1B64:<b64>\n` for text-line debugging.
-3. **Key Provisioning**: Provision each `BGK-RA6E2` unit with a unique 32-byte Secure-only HMAC key (`SSD` / Data Flash) and supply the matching 32-byte key to the PC receiver via `--key-file` or `THERMOSEAL_DEVICE_KEY_HEX`:
-   ```powershell
-   $env:THERMOSEAL_DEVICE_KEY_HEX = "<64-hex-chars>"
-   python -m NO_BOARD_PC_TEST.main --board --port COM3 --baud 115200 --device 1
-   ```
-4. **Pilot Gate Checklist (6 Dec)**: Run >= 3 physical sensors × >= 20 cycles each with explicit reseating (`session_id` / `reseat_id`) and Socket A/B swap (`--socket`), then evaluate with `--analyze` (without `--include-synthetic`) so only real board measurements count toward `PILOT GATE: PASS / FAIL / INSUFFICIENT DATA`.
+`PilotVarianceAnalyzer.evaluate_pilot_gate()` enforces all mandatory checks before returning `PASS`:
+
+1. **Sensor Count:** At least `3` distinct sensors (`>= 3`).
+2. **Cycle Count:** At least `20` attempted cycles per sensor (`>= 20`), retaining `TS_POOR_FIT` and `TS_DROPOUT` in the attempted denominator.
+3. **Reseating Evidence:** At least `2` distinct `(session_id, reseat_id)` groups per sensor.
+4. **Feature Completeness:** Valid data for all 3 thermal features (`baseline_mohm`, `gain_mohm_per_mw`, `tau_ms`).
+5. **Between-Sensor vs Within-Sensor Spread:** `between_sensor_std > within_sensor_std` independently for all 3 features (via unbalanced one-way random-effects ANOVA).
+6. **Mandatory Socket-Swap Check (`SOCKET-SWAP CHECK`):**
+   - At least `2` distinct sockets (`>= 2`).
+   - Paired measurements for the same sensors across Socket A and Socket B (`analyze_socket_swap` returns `status = ok`).
+   - Missing socket pairs reported explicitly.
+   - `abs(mean_paired_difference) < between_sensor_std` evaluated independently for `baseline_mohm`, `gain_mohm_per_mw`, and `tau_ms`.
+7. **Data Quality:** Per-sensor dropout and poor-fit rates reported descriptively.
+
+Decision rule:
+- **`INSUFFICIENT DATA`** if required sensors, cycles, reseating, feature estimability, or paired socket-swap evidence are missing.
+- **`FAIL`** if sufficient evidence exists and either between-vs-within spread or the socket-swap criterion fails on any feature.
+- **`PASS`** only when every mandatory criterion succeeds.
+
+---
+
+## Key Management & Board Integration (BGK-RA6E2 USB VCOM / SCI0)
+
+- **Real-board mode (`--board`)** strictly blocks `PUBLIC_FIXTURE_KEY` (`0x00..0x1f`) and requires a 32-byte key via `--key-file` or `THERMOSEAL_DEVICE_KEY_HEX`. Secret keys are never logged or stored in SQLite.
+- **`TS_SYNTHETIC` frames** are excluded from real Pilot Gate decisions unless `--include-synthetic` is explicitly supplied.
+- Per `thermoseal/BOARD_HANDOFF.md`, MCU `SCI0` (`P411`/`P410`) bridges through J-Link OB to **USB Virtual COM (`J8`)** at `115200` baud:
+  ```powershell
+  $env:THERMOSEAL_DEVICE_KEY_HEX = "<64-hex-chars>"
+  python -m verification.main --board --port COM3 --baud 115200 --device 1
+  ```

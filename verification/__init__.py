@@ -1,4 +1,4 @@
-"""ThermoSeal NO_BOARD_PC_TEST verification, trial automation, and pilot analysis package."""
+"""ThermoSeal TSW1 verification, E1/E2 attack trials, and Pilot Gate package."""
 
 from .config import AppConfig, ProtocolConfig, SecurityConfig, SerialConfig, TrialDefaults
 from .database import DatabaseManager

@@ -3,8 +3,8 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "thermoseal-no-board-pc-test"
-version = "2.0.0"
+name = "thermoseal-verification"
+version = "2.1.0"
 description = "ThermoSeal TSW1 serial verification, E1/E2 attack trials, and Pilot Gate variance analysis"
 requires-python = ">=3.10"
 dependencies = [
@@ -17,4 +17,4 @@ dev = ["pytest>=7.4"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["..", "."]
+pythonpath = [".."]

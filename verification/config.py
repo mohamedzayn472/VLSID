@@ -13,16 +13,30 @@ WORKSPACE_ROOT = PACKAGE_ROOT.parent
 
 
 def _resolve_thermoseal_root() -> Path:
-    """Locate the canonical thermoseal directory in the repository."""
+    """Locate the canonical thermoseal directory without relying on repo folder name or CWD."""
     candidates = (
-        WORKSPACE_ROOT / "VLSID-main" / "thermoseal",
         WORKSPACE_ROOT / "thermoseal",
+        WORKSPACE_ROOT / "VLSID-main" / "thermoseal",
         PACKAGE_ROOT / "thermoseal",
     )
     for candidate in candidates:
         if (candidate / "host" / "verifier.py").exists():
             return candidate
     return candidates[0]
+
+
+def get_default_user_cache_dir() -> Path:
+    """Return a platform-appropriate persistent user cache directory outside the repo and tmp_path."""
+    override = os.environ.get("THERMOSEAL_CACHE_DIR", "").strip()
+    if override:
+        return Path(override)
+    if os.name == "nt":
+        local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
+        base = Path(local_app_data) if local_app_data else (Path.home() / "AppData" / "Local")
+        return base / "ThermoSeal" / "cache"
+    xdg_cache = os.environ.get("XDG_CACHE_HOME", "").strip()
+    base = Path(xdg_cache) if xdg_cache else (Path.home() / ".cache")
+    return base / "thermoseal"
 
 
 THERMOSEAL_ROOT = _resolve_thermoseal_root()
@@ -38,7 +52,7 @@ class PathsConfig:
     data_dir: Path = field(default_factory=lambda: PACKAGE_ROOT / "data")
     reports_dir: Path = field(default_factory=lambda: PACKAGE_ROOT / "reports")
     exports_dir: Path = field(default_factory=lambda: PACKAGE_ROOT / "exports")
-    cache_dir: Path = field(default_factory=lambda: PACKAGE_ROOT / ".cache")
+    cache_dir: Path = field(default_factory=get_default_user_cache_dir)
     db_path: Path = field(default_factory=lambda: PACKAGE_ROOT / "database" / "v_trials.db")
     freshness_db_path: Path = field(
         default_factory=lambda: PACKAGE_ROOT / "database" / "tsw1_freshness.sqlite"
@@ -71,7 +85,7 @@ class SecurityConfig:
 
         Never logs key material and blocks PUBLIC_FIXTURE_KEY when synthetic_mode is False.
         """
-        from .verifier import PUBLIC_FIXTURE_KEY
+        from .protocol import PUBLIC_FIXTURE_KEY
 
         key: Optional[bytes] = None
         if explicit_key is not None:
@@ -115,17 +129,12 @@ class SecurityConfig:
 class ProtocolConfig:
     """Configurable TSW1 serial transport framing settings."""
 
-    # Supported transports:
-    # - "auto": detects length-prefixed binary TSW1, raw TSW1 binary, hex/base64 lines
-    # - "binary_length_prefixed": 2-byte little-endian length prefix + TSW1 frame bytes
-    # - "hex_line": newline-delimited hex (optional "TSW1HEX:" prefix)
-    # - "base64_line": newline-delimited base64 (optional "TSW1B64:" prefix)
     transport_mode: str = "auto"
-    length_prefix_bytes: int = 2  # 2 (uint16 LE) or 4 (uint32 LE)
+    length_prefix_bytes: int = 2
     line_delimiter: bytes = b"\n"
     encoding: str = "utf-8"
-    max_frame_bytes: int = 1024  # Canonical max TSW1 is 40 + 128*4 + 32 = 584 bytes
-    log_empty_delimiters: bool = False  # Bug fix: blank lines ignored unless diagnostic enabled
+    max_frame_bytes: int = 1024
+    log_empty_delimiters: bool = False
 
 
 @dataclass

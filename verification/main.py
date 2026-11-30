@@ -8,22 +8,24 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
 
-# Support both `python -m NO_BOARD_PC_TEST.main` from repo root and `python main.py` inside package dir
+# Support direct script execution (`python verification/main.py`) without relying on CWD
 if __package__ in (None, ""):
-    _pkg_parent = str(Path(__file__).resolve().parents[1])
-    if _pkg_parent not in sys.path:
-        sys.path.insert(0, _pkg_parent)
+    _pkg_dir = Path(__file__).resolve().parent
+    _repo_root = _pkg_dir.parent
+    if str(_repo_root) not in sys.path:
+        sys.path.insert(0, str(_repo_root))
+    __package__ = _pkg_dir.name
 
-from NO_BOARD_PC_TEST.config import AppConfig, ProtocolConfig, SecurityConfig, SerialConfig
-from NO_BOARD_PC_TEST.dashboard import launch_dashboard
-from NO_BOARD_PC_TEST.database import DatabaseManager
-from NO_BOARD_PC_TEST.logger import get_logger
-from NO_BOARD_PC_TEST.pilot_variance import PilotVarianceAnalyzer
-from NO_BOARD_PC_TEST.protocol import TSW1Protocol
-from NO_BOARD_PC_TEST.serial_receiver import SerialFrameReceiver
-from NO_BOARD_PC_TEST.simulator import DEFAULT_PILOT_SENSORS, TSW1Simulator
-from NO_BOARD_PC_TEST.unattended_trials import TrialConfig, UnattendedTrialRunner, compute_attack_metrics
-from NO_BOARD_PC_TEST.verifier import TSW1Verifier, VerificationContext
+from .config import AppConfig, ProtocolConfig, SecurityConfig, SerialConfig
+from .dashboard import launch_dashboard
+from .database import DatabaseManager
+from .logger import get_logger
+from .pilot_variance import PilotVarianceAnalyzer
+from .protocol import TSW1Protocol
+from .serial_receiver import SerialFrameReceiver
+from .simulator import DEFAULT_PILOT_SENSORS, TSW1Simulator
+from .unattended_trials import TrialConfig, UnattendedTrialRunner, compute_attack_metrics
+from .verifier import TSW1Verifier, VerificationContext
 
 
 def run_end_to_end_demo(config: AppConfig, seed: int = 8200) -> dict:
@@ -33,14 +35,15 @@ def run_end_to_end_demo(config: AppConfig, seed: int = 8200) -> dict:
     pilot_run_id = f"DEMO-PILOT-{stamp}"
     attack_run_id = f"DEMO-ATK-{stamp}"
     sim_bin_path = config.paths.data_dir / f"{pilot_run_id}.bin"
-
-    sim = TSW1Simulator(
-        key=config.security.resolve_key_bytes(),
-        cache_dir=config.paths.cache_dir,
-    )
     proto = TSW1Protocol(config.protocol)
 
-    with DatabaseManager(config.paths.db_path) as db:
+    with (
+        TSW1Simulator(
+            key=config.security.resolve_key_bytes(),
+            cache_dir=config.paths.cache_dir,
+        ) as sim,
+        DatabaseManager(config.paths.db_path) as db,
+    ):
         verifier = TSW1Verifier(
             db=db,
             freshness_db_path=config.paths.freshness_db_path,
@@ -54,7 +57,7 @@ def run_end_to_end_demo(config: AppConfig, seed: int = 8200) -> dict:
         )
 
         # 1. Generate 3 sensors x 20 cycles across 2 sessions/reseats & S1/S2 socket swap
-        #    Include 1 real TS_DROPOUT window on sensor N02 cycle 15 to verify denominator accounting.
+        #    Include 1 real TS_DROPOUT window on sensor N02 cycle 15 for denominator accounting.
         prefixed_stream = bytearray()
         pilot_contexts = []
         for sensor in DEFAULT_PILOT_SENSORS:
@@ -102,7 +105,6 @@ def run_end_to_end_demo(config: AppConfig, seed: int = 8200) -> dict:
 
         sim_bin_path.write_bytes(bytes(prefixed_stream))
 
-        # Stream each frame through SerialFrameReceiver -> TSW1Verifier -> SQLite
         for frame, dev_id, ctx in pilot_contexts:
             receiver.process_frame_bytes(
                 frame,
@@ -157,6 +159,7 @@ def run_end_to_end_demo(config: AppConfig, seed: int = 8200) -> dict:
             "pilot_run_id": pilot_run_id,
             "attack_run_id": attack_run_id,
             "uses_c_firmware": sim.uses_c_firmware,
+            "dll_path": str(sim.dll_path) if sim.dll_path else None,
             "sim_bin_path": str(sim_bin_path),
             "pilot_db_summary": pilot_db_summary,
             "attack_summary": attack_summary,
@@ -268,19 +271,24 @@ def main(argv: Optional[list[str]] = None) -> int:
             print("Serial ingestion stats:", stats)
 
         if args.run_trials:
-            runner = UnattendedTrialRunner(
-                db=db,
-                receiver=receiver,
-                config=TrialConfig(
-                    e1_count=args.e1,
-                    e2_count=args.e2,
-                    interval_seconds=args.interval,
-                    seed=args.seed,
-                    synthetic=not args.board,
-                ),
-            )
-            summary = runner.start(blocking=True)
-            print(UnattendedTrialRunner.format_completion_summary(summary))
+            with TSW1Simulator(
+                key=config.security.resolve_key_bytes(),
+                cache_dir=config.paths.cache_dir,
+            ) as sim:
+                runner = UnattendedTrialRunner(
+                    db=db,
+                    receiver=receiver,
+                    config=TrialConfig(
+                        e1_count=args.e1,
+                        e2_count=args.e2,
+                        interval_seconds=args.interval,
+                        seed=args.seed,
+                        synthetic=not args.board,
+                    ),
+                    simulator=sim,
+                )
+                summary = runner.start(blocking=True)
+                print(UnattendedTrialRunner.format_completion_summary(summary))
 
         if args.analyze:
             analyzer = PilotVarianceAnalyzer(db)

@@ -179,6 +179,7 @@ class UnattendedTrialRunner:
         self.db = db
         self.receiver = receiver
         self.config = config or TrialConfig()
+        self._owns_simulator = simulator is None
         self.simulator = simulator or TSW1Simulator(
             key=receiver.verifier.security_config.resolve_key_bytes()
         )
@@ -348,6 +349,12 @@ class UnattendedTrialRunner:
         if thread is not None:
             thread.join(timeout=timeout)
         return self._last_summary
+
+    def close(self, timeout: float = 2.0) -> None:
+        """Stop runner thread and close any owned simulator resources."""
+        self.stop(timeout=timeout)
+        if self._owns_simulator:
+            self.simulator.close(timeout=timeout)
 
     def step_once(self) -> Optional[VerificationResult]:
         """Execute one E1 or E2 attack trial through the real receiver & canonical verifier."""

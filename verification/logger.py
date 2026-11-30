@@ -1,4 +1,4 @@
-"""Structured logging helpers for the V (NO BOARD) application."""
+"""Structured logging helpers for the ThermoSeal verification package."""
 
 from __future__ import annotations
 

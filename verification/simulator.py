@@ -1,24 +1,25 @@
-"""TSW1 binary frame simulator backed by canonical C firmware/window.c (with Python fallback)."""
+"""TSW1 binary frame simulator backed by canonical C firmware/window.c with shared DLL cache."""
 
 from __future__ import annotations
 
 import ctypes
+import hashlib
 import hmac
 import math
 import os
+import platform
 import random
 import shutil
-import struct
 import subprocess
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
-from .config import PACKAGE_ROOT, THERMOSEAL_ROOT
+from .config import THERMOSEAL_ROOT, get_default_user_cache_dir
 from .protocol import HEADER, PAIR, PUBLIC_FIXTURE_KEY
 
 
-# Mirror C structs in thermoseal/firmware/window.h
 TS_PROBE = 1
 TS_POOR_FIT = 2
 TS_DRIFT = 4
@@ -26,6 +27,15 @@ TS_DROPOUT = 8
 TS_ID_MISMATCH = 16
 TS_UNENROLLED = 32
 TS_SYNTHETIC = 64
+
+BUILD_VERSION = "tsw1-c11-O2-v1"
+
+_DLL_CACHE_LOCK = threading.Lock()
+_LOADED_DLL_CACHE: Dict[Path, ctypes.CDLL] = {}
+
+
+class SimulatorBuildError(RuntimeError):
+    """Raised when compiling the native ThermoSeal window.c library fails or compiler is absent."""
 
 
 class _TSSample(ctypes.Structure):
@@ -75,38 +85,31 @@ class _TSHealth(ctypes.Structure):
     ]
 
 
-def _load_window_dll(cache_dir: Path) -> Optional[ctypes.CDLL]:
-    """Compile thermoseal/firmware/window.c to a shared library if a C11 compiler is available."""
-    window_c = THERMOSEAL_ROOT / "firmware" / "window.c"
-    if not window_c.exists():
-        return None
-    ext = ".dll" if os.name == "nt" else ".so"
-    lib_path = cache_dir / f"tsw1_window{ext}"
-    if not lib_path.exists() or lib_path.stat().st_mtime < window_c.stat().st_mtime:
-        cc = shutil.which("gcc") or shutil.which("clang") or shutil.which("cc")
-        if not cc:
-            return None
-        cache_dir.mkdir(parents=True, exist_ok=True)
-        cmd = [
-            cc,
-            "-shared",
-            "-O2",
-            "-std=c11",
-            "-Wall",
-            "-Wextra",
-            "-Werror",
-            str(window_c),
-            "-lm",
-            "-o",
-            str(lib_path),
-        ]
-        if os.name != "nt":
-            cmd.insert(2, "-fPIC")
-        env = os.environ.copy()
-        env["PATH"] = str(Path(cc).parent) + os.pathsep + env.get("PATH", "")
-        subprocess.run(cmd, env=env, check=True)
+def _compute_source_digest(window_c: Path, window_h: Path) -> str:
+    hasher = hashlib.sha256()
+    for path in (window_h, window_c):
+        if path.exists():
+            hasher.update(path.read_bytes())
+    return hasher.hexdigest()[:16]
 
-    lib = ctypes.CDLL(str(lib_path))
+
+def get_shared_dll_cache_dir(
+    base_cache_dir: Optional[Path] = None,
+    compiler_name: str = "cc",
+) -> Path:
+    """Build deterministic persistent cache path keyed by OS, arch, compiler, and source hash."""
+    root = Path(base_cache_dir) if base_cache_dir is not None else get_default_user_cache_dir()
+    window_c = THERMOSEAL_ROOT / "firmware" / "window.c"
+    window_h = THERMOSEAL_ROOT / "firmware" / "window.h"
+    src_hash = _compute_source_digest(window_c, window_h)
+    os_tag = platform.system().lower() or "unknown"
+    arch_tag = (platform.machine() or "unknown").lower()
+    cc_tag = Path(compiler_name).stem.lower()
+    key_dir = f"{os_tag}-{arch_tag}-{cc_tag}-{BUILD_VERSION}-{src_hash}"
+    return root / "native" / key_dir
+
+
+def _configure_dll_signatures(lib: ctypes.CDLL) -> None:
     lib.ts_analyze.argtypes = [
         ctypes.POINTER(_TSWindow),
         ctypes.POINTER(_TSFitConfig),
@@ -120,7 +123,75 @@ def _load_window_dll(cache_dir: Path) -> Optional[ctypes.CDLL]:
         ctypes.c_size_t,
     ]
     lib.ts_encode.restype = ctypes.c_size_t
-    return lib
+
+
+def load_shared_window_dll(
+    cache_root: Optional[Path] = None,
+    *,
+    require_compiler: bool = False,
+    compiler_finder=shutil.which,
+) -> Tuple[Optional[ctypes.CDLL], Optional[Path], bool]:
+    """Compile (if needed) and load window.c from the shared persistent user cache.
+
+    Returns (ctypes.CDLL | None, dll_path | None, compiled_now).
+    Never unloads or deletes an already-loaded Windows DLL handle.
+    """
+    window_c = THERMOSEAL_ROOT / "firmware" / "window.c"
+    if not window_c.exists():
+        if require_compiler:
+            raise SimulatorBuildError(f"Canonical firmware source not found: {window_c}")
+        return None, None, False
+
+    cc = compiler_finder("gcc") or compiler_finder("clang") or compiler_finder("cc")
+    cc_name = cc or "default"
+    dll_dir = get_shared_dll_cache_dir(cache_root, compiler_name=cc_name)
+    ext = ".dll" if os.name == "nt" else ".so"
+    lib_path = dll_dir / f"tsw1_window{ext}"
+
+    with _DLL_CACHE_LOCK:
+        # 1. Reuse already-loaded in-process CDLL if cached
+        resolved_path = lib_path.resolve()
+        if resolved_path in _LOADED_DLL_CACHE:
+            return _LOADED_DLL_CACHE[resolved_path], resolved_path, False
+
+        compiled_now = False
+        if not resolved_path.exists():
+            if not cc:
+                if require_compiler:
+                    raise SimulatorBuildError(
+                        "No C11 compiler (gcc, clang, or cc) found on PATH to compile window.c"
+                    )
+                return None, None, False
+
+            dll_dir.mkdir(parents=True, exist_ok=True)
+            cmd = [
+                cc,
+                "-shared",
+                "-O2",
+                "-std=c11",
+                "-Wall",
+                "-Wextra",
+                "-Werror",
+                str(window_c),
+                "-lm",
+                "-o",
+                str(resolved_path),
+            ]
+            if os.name != "nt":
+                cmd.insert(2, "-fPIC")
+            env = os.environ.copy()
+            env["PATH"] = str(Path(cc).parent) + os.pathsep + env.get("PATH", "")
+            proc = subprocess.run(cmd, env=env, capture_output=True, text=True)
+            if proc.returncode != 0:
+                raise SimulatorBuildError(
+                    f"Failed to compile {window_c} with {cc}: {proc.stderr.strip() or proc.stdout.strip()}"
+                )
+            compiled_now = True
+
+        lib = ctypes.CDLL(str(resolved_path))
+        _configure_dll_signatures(lib)
+        _LOADED_DLL_CACHE[resolved_path] = lib
+        return lib, resolved_path, compiled_now
 
 
 @dataclass
@@ -164,20 +235,57 @@ class SimulationConfig:
 
 
 class TSW1Simulator:
-    """Synthesizes authentic signed TSW1 binary frames using C ts_analyze()+ts_encode()."""
+    """Synthesizes authentic signed TSW1 binary frames using shared-cached C ts_analyze()+ts_encode()."""
 
     def __init__(
         self,
         *,
         key: Optional[bytes] = None,
         cache_dir: Optional[Path] = None,
+        require_c_firmware: bool = False,
+        compiler_finder=shutil.which,
     ) -> None:
         self.key = bytes(key) if key is not None else PUBLIC_FIXTURE_KEY
         if len(self.key) != 32:
             raise ValueError("Simulator key must be 32 bytes")
-        self._cache_dir = cache_dir or (PACKAGE_ROOT / ".cache")
-        self._lib = _load_window_dll(self._cache_dir)
+        self.cache_dir = Path(cache_dir) if cache_dir is not None else get_default_user_cache_dir()
+        self._closed = False
+        self._lock = threading.RLock()
+        self._workers: List[threading.Thread] = []
         self._health_by_device: Dict[int, _TSHealth] = {}
+        self._lib, self.dll_path, self.compiled_on_init = load_shared_window_dll(
+            self.cache_dir,
+            require_compiler=require_c_firmware,
+            compiler_finder=compiler_finder,
+        )
+
+    def __enter__(self) -> "TSW1Simulator":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()
+
+    def register_worker(self, thread: threading.Thread) -> None:
+        """Track a worker thread so close() joins it before shutting down simulator resources."""
+        with self._lock:
+            self._workers.append(thread)
+
+    def close(self, timeout: float = 2.0) -> None:
+        """Deterministically join worker threads and release instance references (never deletes DLL)."""
+        with self._lock:
+            workers = list(self._workers)
+            self._workers.clear()
+        for t in workers:
+            if t.is_alive() and t.ident != threading.get_ident():
+                t.join(timeout=timeout)
+        with self._lock:
+            self._closed = True
+            self._health_by_device.clear()
+            self._lib = None
+
+    @property
+    def is_closed(self) -> bool:
+        return self._closed
 
     @property
     def uses_c_firmware(self) -> bool:
@@ -230,36 +338,39 @@ class TSW1Simulator:
         key: Optional[bytes] = None,
     ) -> bytes:
         """Analyze samples via C ts_analyze() (or fallback), encode TSW1 payload, and HMAC sign."""
-        signing_key = bytes(key) if key is not None else self.key
-        count = len(pairs)
-        if not 4 <= count <= 128:
-            raise ValueError(f"TSW1 analysis requires 4..128 samples, got {count}")
+        with self._lock:
+            if self._closed:
+                raise RuntimeError("TSW1Simulator is closed")
+            signing_key = bytes(key) if key is not None else self.key
+            count = len(pairs)
+            if not 4 <= count <= 128:
+                raise ValueError(f"TSW1 analysis requires 4..128 samples, got {count}")
 
-        if self._lib is not None:
-            payload = self._analyze_and_encode_c(
-                device=device,
-                boot=boot,
-                seq=seq,
-                challenge=challenge,
-                pairs=pairs,
-                interval_us=interval_us,
-                synthetic=synthetic,
-                enrollment=enrollment,
-            )
-        else:
-            payload = self._analyze_and_encode_py(
-                device=device,
-                boot=boot,
-                seq=seq,
-                challenge=challenge,
-                pairs=pairs,
-                interval_us=interval_us,
-                synthetic=synthetic,
-                enrollment=enrollment,
-            )
+            if self._lib is not None:
+                payload = self._analyze_and_encode_c(
+                    device=device,
+                    boot=boot,
+                    seq=seq,
+                    challenge=challenge,
+                    pairs=pairs,
+                    interval_us=interval_us,
+                    synthetic=synthetic,
+                    enrollment=enrollment,
+                )
+            else:
+                payload = self._analyze_and_encode_py(
+                    device=device,
+                    boot=boot,
+                    seq=seq,
+                    challenge=challenge,
+                    pairs=pairs,
+                    interval_us=interval_us,
+                    synthetic=synthetic,
+                    enrollment=enrollment,
+                )
 
-        tag = hmac.digest(signing_key, payload, "sha256")
-        return payload + tag
+            tag = hmac.digest(signing_key, payload, "sha256")
+            return payload + tag
 
     def build_fixed_resistor_attack_frame(
         self,
@@ -310,7 +421,7 @@ class TSW1Simulator:
         synthetic: bool = True,
         key: Optional[bytes] = None,
     ) -> bytes:
-        """Generate an authenticated window from a swapped/impostor resistor/NTC triggering TS_ID_MISMATCH."""
+        """Generate an authenticated window from a swapped/impostor unit triggering TS_ID_MISMATCH."""
         pairs = self.synthesize_drive_adc_pairs(
             baseline_ohm=impostor_baseline_ohm,
             gain_ohm_per_mw=impostor_gain,
@@ -340,6 +451,7 @@ class TSW1Simulator:
         synthetic: bool,
         enrollment: Optional[Tuple[Tuple[float, float, float], Tuple[float, float, float], float]],
     ) -> bytes:
+        assert self._lib is not None
         win = _TSWindow()
         win.device = int(device)
         win.boot = int(boot)
@@ -365,7 +477,7 @@ class TSW1Simulator:
             )
             enr_ptr = ctypes.byref(enr)
         else:
-            enr_ptr = ctypes.POINTER(_TSEnrollment)()  # NULL -> TS_UNENROLLED cleared only if enrolled
+            enr_ptr = ctypes.POINTER(_TSEnrollment)()
 
         self._lib.ts_analyze(
             ctypes.byref(win),
@@ -373,8 +485,6 @@ class TSW1Simulator:
             enr_ptr,
             ctypes.byref(health),
         )
-        # Note: if no enrollment was supplied, keep behavior clean: C sets TS_UNENROLLED when e==NULL;
-        # for raw enrollment/pilot feature collection, TS_UNENROLLED is informational only (not poor_fit/dropout).
         buf = (ctypes.c_uint8 * (HEADER.size + 4 * len(pairs)))()
         encoded_len = self._lib.ts_encode(ctypes.byref(win), buf, ctypes.sizeof(buf))
         if encoded_len == 0:
@@ -393,7 +503,7 @@ class TSW1Simulator:
         synthetic: bool,
         enrollment: Optional[Tuple[Tuple[float, float, float], Tuple[float, float, float], float]],
     ) -> bytes:
-        """Pure-Python equivalent of firmware/window.c ts_analyze() + ts_encode() fallback."""
+        """Pure-Python fallback mirroring firmware/window.c ts_analyze() + ts_encode()."""
         flags = (TS_SYNTHETIC if synthetic else 0) | TS_PROBE | TS_UNENROLLED | TS_POOR_FIT
         base_mohm = gain_mohm = tau_ms = 0
         r_list: List[float] = []

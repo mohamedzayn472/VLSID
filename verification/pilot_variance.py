@@ -80,7 +80,6 @@ class PilotVarianceAnalyzer:
             valid_only=valid_only,
         )
         if event_type is None:
-            # Exclude E1/E2 attack experiments from normal pilot sensor variance
             rows = [r for r in rows if r["event_type"] in PILOT_EVENT_TYPES]
         return rows
 
@@ -182,7 +181,6 @@ class PilotVarianceAnalyzer:
             for feat in THERMAL_FEATURES:
                 all_vals = [float(r[feat]) for r in s_rows]
                 overall_mean = _mean(all_vals)
-                # Total within-sensor variance (includes both cycle repeatability and reseating shifts)
                 total_var = _sample_variance(all_vals)
                 total_std = math.sqrt(total_var) if total_var is not None else None
 
@@ -190,7 +188,6 @@ class PilotVarianceAnalyzer:
                     pooled_within_ss[feat] += (len(all_vals) - 1) * total_var
                     pooled_within_df[feat] += len(all_vals) - 1
 
-                # Pure repeatability within (session, reseat) cells
                 rep_ss = 0.0
                 rep_df = 0
                 reseat_means: List[float] = []
@@ -419,6 +416,7 @@ class PilotVarianceAnalyzer:
                 "status": "empty",
                 "message": "No valid observations matched the filter criteria.",
                 "feature": feature,
+                "socket_count": 0,
                 "socket_a": socket_a,
                 "socket_b": socket_b,
                 "difference_convention": "Socket B - Socket A",
@@ -449,12 +447,14 @@ class PilotVarianceAnalyzer:
         ]
 
         available_sockets = sorted(by_socket.keys())
+        socket_count = len(available_sockets)
         if socket_a is None or socket_b is None:
-            if len(available_sockets) < 2:
+            if socket_count < 2:
                 return {
                     "status": "insufficient_sockets",
                     "message": f"Need at least 2 distinct sockets for socket-swap (found {available_sockets}).",
                     "feature": feature,
+                    "socket_count": socket_count,
                     "socket_a": available_sockets[0] if available_sockets else socket_a,
                     "socket_b": socket_b,
                     "difference_convention": "Socket B - Socket A",
@@ -478,6 +478,7 @@ class PilotVarianceAnalyzer:
                 "status": "invalid_sockets",
                 "message": f"Socket A and Socket B must be distinct (got {socket_a!r}).",
                 "feature": feature,
+                "socket_count": socket_count,
                 "socket_a": socket_a,
                 "socket_b": socket_b,
                 "difference_convention": "Socket B - Socket A",
@@ -559,6 +560,7 @@ class PilotVarianceAnalyzer:
             "status": status,
             "message": message,
             "feature": feature,
+            "socket_count": socket_count,
             "socket_a": socket_a,
             "socket_b": socket_b,
             "difference_convention": f"{socket_b} - {socket_a}",
@@ -680,21 +682,19 @@ class PilotVarianceAnalyzer:
 
         within = self.analyze_within_sensor(rows=valid_rows)
         between = self.analyze_between_sensor(rows=valid_rows)
-        swap_rows = (
-            valid_rows
-            if socket_id is None
-            else self._fetch_pilot_frames(
-                run_id=run_id,
-                include_synthetic=include_synthetic,
-                valid_only=True,
-            )
-        )
-        socket_swap = self.analyze_socket_swap(
-            socket_a=socket_a,
-            socket_b=socket_b,
-            rows=swap_rows,
-        )
         quality = self.analyze_dropouts_and_invalid_windows(attempted_rows=attempted_rows)
+
+        # Mandatory Socket-Swap analysis evaluated across all 3 features on filtered observations
+        swap_by_feature: Dict[str, Dict[str, Any]] = {
+            feat: self.analyze_socket_swap(
+                socket_a=socket_a,
+                socket_b=socket_b,
+                feature=feat,
+                rows=valid_rows,
+            )
+            for feat in THERMAL_FEATURES
+        }
+        primary_swap = swap_by_feature["baseline_mohm"]
 
         # CHECK 1: >= 3 distinct sensors
         attempted_sensors = sorted({str(r["sensor_id"]) for r in attempted_rows})
@@ -769,17 +769,72 @@ class PilotVarianceAnalyzer:
         else:
             check5_status = "PASS"
 
-        # CHECK 6: Data quality reporting (no invented thresholds)
-        check6_status = "REPORTED" if quality["total_attempted_windows"] > 0 else "INSUFFICIENT DATA"
+        # CHECK 6 (Mandatory): Socket-Swap Evidence & abs(mean_paired_difference) < between_sensor_std
+        socket_count = primary_swap["socket_count"]
+        paired_count = primary_swap["descriptive"]["paired_count"]
+        missing_count = primary_swap["missing_count"]
+        missing_measurements = primary_swap["missing_measurements"]
+
+        swap_feature_checks: Dict[str, Dict[str, Any]] = {}
+        swap_insufficient = False
+        swap_failures: List[str] = []
+
+        for feat in THERMAL_FEATURES:
+            sw = swap_by_feature[feat]
+            mean_diff = sw["descriptive"]["mean_paired_difference"]
+            b_std = between["features"][feat]["between_sensor_std"]
+            if (
+                socket_count < 2
+                or sw["status"] != "ok"
+                or mean_diff is None
+                or b_std is None
+            ):
+                st = "INSUFFICIENT DATA"
+                swap_insufficient = True
+                abs_diff = abs(mean_diff) if mean_diff is not None else None
+                ratio_vs_between = None
+            else:
+                abs_diff = abs(mean_diff)
+                ratio_vs_between = (abs_diff / b_std) if b_std > 0 else math.inf
+                if abs_diff < b_std:
+                    st = "PASS"
+                else:
+                    st = "FAIL"
+                    swap_failures.append(feat)
+
+            swap_feature_checks[feat] = {
+                "status": st,
+                "swap_analysis_status": sw["status"],
+                "mean_paired_difference": mean_diff,
+                "abs_mean_paired_difference": abs_diff,
+                "between_sensor_std": b_std,
+                "abs_diff_lt_between_std": st == "PASS",
+                "diff_to_between_ratio": ratio_vs_between,
+            }
+
+        if socket_count < 2 or primary_swap["status"] != "ok" or swap_insufficient:
+            check_swap_status = "INSUFFICIENT DATA"
+        elif swap_failures:
+            check_swap_status = "FAIL"
+        else:
+            check_swap_status = "PASS"
+
+        # CHECK 7: Data quality reporting (no invented thresholds)
+        check_quality_status = "REPORTED" if quality["total_attempted_windows"] > 0 else "INSUFFICIENT DATA"
 
         # Final Pilot Gate decision rule:
-        # Data-sufficiency checks (1..4) must be satisfied before Check 5 can PASS or FAIL.
-        sufficiency_checks = (check1_status, check2_status, check3_status, check4_status)
-        if any(st == "INSUFFICIENT DATA" for st in sufficiency_checks):
+        # Sufficiency prerequisites (Checks 1..4 and socket-swap availability) must be met before PASS/FAIL.
+        sufficiency_checks = (
+            check1_status,
+            check2_status,
+            check3_status,
+            check4_status,
+        )
+        if any(st == "INSUFFICIENT DATA" for st in sufficiency_checks) or check_swap_status == "INSUFFICIENT DATA":
             decision = "INSUFFICIENT DATA"
-        elif check5_status == "FAIL":
+        elif check5_status == "FAIL" or check_swap_status == "FAIL":
             decision = "FAIL"
-        elif all(st == "PASS" for st in (*sufficiency_checks, check5_status)):
+        elif all(st == "PASS" for st in (*sufficiency_checks, check5_status, check_swap_status)):
             decision = "PASS"
         else:
             decision = "INSUFFICIENT DATA"
@@ -791,8 +846,8 @@ class PilotVarianceAnalyzer:
             "filters": {
                 "run_id": run_id or "ALL",
                 "socket_id": socket_id or "ALL",
-                "socket_a": socket_swap.get("socket_a"),
-                "socket_b": socket_swap.get("socket_b"),
+                "socket_a": primary_swap.get("socket_a"),
+                "socket_b": primary_swap.get("socket_b"),
             },
             "pilot_gate_decision": decision,
             "checks": {
@@ -823,14 +878,26 @@ class PilotVarianceAnalyzer:
                     "required": "Between-sensor std > Within-sensor std for all 3 thermal features",
                     "features": feature_spread_checks,
                 },
+                "check_socket_swap": {
+                    "status": check_swap_status,
+                    "required": ">= 2 sockets, status=ok, abs(mean_paired_difference) < between_sensor_std for all 3 features",
+                    "socket_count": socket_count,
+                    "socket_a": primary_swap.get("socket_a"),
+                    "socket_b": primary_swap.get("socket_b"),
+                    "paired_sensors_count": paired_count,
+                    "missing_pairs_count": missing_count,
+                    "missing_measurements": missing_measurements,
+                    "features": swap_feature_checks,
+                },
                 "check_6_data_quality": {
-                    "status": check6_status,
+                    "status": check_quality_status,
                     "note": "Reported descriptively without invented acceptance thresholds.",
                     "summary": quality,
                 },
             },
             "within_sensor": within,
-            "between_socket_swap": socket_swap,
+            "between_socket_swap": primary_swap,
+            "socket_swap_by_feature": swap_by_feature,
             "between_sensor": between,
             "quality": quality,
         }
@@ -843,12 +910,13 @@ class PilotVarianceAnalyzer:
 
     @classmethod
     def format_pilot_gate_report(cls, report: Dict[str, Any]) -> str:
-        """Render complete Pilot Gate + 3-feature variance + dropout + socket-swap report."""
+        """Render complete Pilot Gate + 3-feature variance + socket-swap + dropout report."""
         f = report["filters"]
         checks = report["checks"]
         within = report["within_sensor"]
         between = report["between_sensor"]
         swap = report["between_socket_swap"]
+        swap_chk = checks["check_socket_swap"]
         qual = report["quality"]
 
         origin_banner = (
@@ -876,17 +944,51 @@ class PilotVarianceAnalyzer:
             f"| 3. Reseating | >= 2 reseats/sessions per sensor | **{checks['check_3_reseating']['status']}** | Per-sensor reseats={json.dumps(checks['check_3_reseating']['per_sensor_reseat_counts'])} |",
             f"| 4. Feature Completeness | All 3 thermal features estimable | **{checks['check_4_feature_completeness']['status']}** | Complete={len(checks['check_4_feature_completeness']['complete_features'])}/3 |",
             f"| 5. Between > Within Spread | Between SD > Within SD (all 3 features) | **{checks['check_5_between_vs_within_spread']['status']}** | See feature table below |",
-            f"| 6. Data Quality | Dropout & poor-fit rates reported | **{checks['check_6_data_quality']['status']}** | Attempted={qual['total_attempted_windows']}, Valid={qual['valid_windows']}, Dropout={cls._fmt(qual['overall_dropout_rate'])} |",
+            f"| 6. Socket-Swap Check | >=2 sockets, status=ok, \\|diff\\| < between SD | **{swap_chk['status']}** | Sockets={swap_chk['socket_count']}, Paired={swap_chk['paired_sensors_count']}, Missing={swap_chk['missing_pairs_count']} |",
+            f"| 7. Data Quality | Dropout & poor-fit rates reported | **{checks['check_6_data_quality']['status']}** | Attempted={qual['total_attempted_windows']}, Valid={qual['valid_windows']}, Dropout={cls._fmt(qual['overall_dropout_rate'])} |",
             "",
             "---",
             "",
-            "## Between-Sensor vs Within-Sensor Analysis (Unbalanced Random-Effects ANOVA)",
-            f"- **Estimator:** `{between['estimator']}`",
-            f"- **Assumptions:** {between.get('assumptions', 'N/A')}",
+            "## SOCKET-SWAP CHECK",
+            f"- **Status:** `{swap_chk['status']}`",
+            f"- **Number of Sockets:** `{swap_chk['socket_count']}` (`{swap_chk.get('socket_a')}` vs `{swap_chk.get('socket_b')}`)",
+            f"- **Number of Paired Sensors:** `{swap_chk['paired_sensors_count']}`",
+            f"- **Number of Missing Pairs:** `{swap_chk['missing_pairs_count']}`",
             "",
-            "| Feature | Overall Mean | Between-Sensor SD | Within-Sensor SD | Between/Within Ratio | Gate Check |",
-            "| --- | ---: | ---: | ---: | ---: | --- |",
+            "| Feature | Mean Paired Diff (B - A) | |Mean Paired Diff| | Between-Sensor SD | |Diff| < Between SD | Status |",
+            "| --- | ---: | ---: | ---: | --- | --- |",
         ]
+
+        for feat in THERMAL_FEATURES:
+            sf = swap_chk["features"][feat]
+            lines.append(
+                f"| `{feat}` | {cls._fmt(sf['mean_paired_difference'], 4)} | "
+                f"{cls._fmt(sf['abs_mean_paired_difference'], 4)} | "
+                f"{cls._fmt(sf['between_sensor_std'], 4)} | "
+                f"{sf['abs_diff_lt_between_std']} | **{sf['status']}** |"
+            )
+
+        if swap_chk["missing_measurements"]:
+            lines.append("")
+            lines.append("### Missing Socket Pairs")
+            for m in swap_chk["missing_measurements"]:
+                lines.append(
+                    f"- `{m['sensor_id']}`: present={m['present_sockets']}, missing={m['missing_sockets']}, counts={json.dumps(m['observation_counts'])}"
+                )
+
+        lines.extend(
+            [
+                "",
+                "---",
+                "",
+                "## Between-Sensor vs Within-Sensor Analysis (Unbalanced Random-Effects ANOVA)",
+                f"- **Estimator:** `{between['estimator']}`",
+                f"- **Assumptions:** {between.get('assumptions', 'N/A')}",
+                "",
+                "| Feature | Overall Mean | Between-Sensor SD | Within-Sensor SD | Between/Within Ratio | Gate Check |",
+                "| --- | ---: | ---: | ---: | ---: | --- |",
+            ]
+        )
 
         c5 = checks["check_5_between_vs_within_spread"]["features"]
         for feat in THERMAL_FEATURES:
@@ -949,7 +1051,7 @@ class PilotVarianceAnalyzer:
                 "",
                 "---",
                 "",
-                f"## Socket-Swap Analysis ({swap.get('socket_a')} vs {swap.get('socket_b')}, Feature=`{swap.get('feature')}`)",
+                f"## Socket-Swap Paired Details ({swap.get('socket_a')} vs {swap.get('socket_b')}, Feature=`{swap.get('feature')}`)",
                 f"- **Status:** {swap['status']} — {swap['message']}",
                 f"- **Paired Count:** {swap['descriptive']['paired_count']} | "
                 f"**Mean Paired Diff ({swap.get('difference_convention')}):** `{cls._fmt(swap['descriptive']['mean_paired_difference'], 4)}` | "

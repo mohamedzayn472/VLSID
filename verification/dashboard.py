@@ -786,10 +786,12 @@ class VDashboardApp:
         self._last_report = report
         fmt = PilotVarianceAnalyzer._fmt
         c5 = report["checks"]["check_5_between_vs_within_spread"]["features"]
+        sw = report["checks"]["check_socket_swap"]
         self.var_analysis_headline.set(
             f"PILOT GATE: {report['pilot_gate_decision']} | Origin={report['origin_mode']} | "
             f"Sensors={report['checks']['check_1_sensor_count']['observed_count']} | "
-            f"MinCycles={report['checks']['check_2_cycle_count']['min_cycles_observed']}"
+            f"MinCycles={report['checks']['check_2_cycle_count']['min_cycles_observed']} | "
+            f"SocketSwap={sw['status']}"
         )
 
         self.between_tree.delete(*self.between_tree.get_children())
@@ -961,11 +963,12 @@ class VDashboardApp:
         self.root.after(150, self._poll_ui_queue)
 
     def on_close(self) -> None:
-        """Stop background workers and close SQLite cleanly."""
+        """Stop background workers, close simulator resources, and close SQLite cleanly."""
         try:
             if self.trial_runner is not None:
                 self.trial_runner.stop(timeout=1.5)
             self.receiver.stop(timeout=1.5)
+            self.simulator.close(timeout=1.5)
         finally:
             self.db.close()
             self.root.destroy()
