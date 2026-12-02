@@ -114,6 +114,26 @@ def run(work, output):
                     str(ROOT / "host/tests/test_fault_detection.c"), "-o", str(fault_test)],
                    env=compiler_env, check=True)
     subprocess.run([str(fault_test)], env=compiler_env, check=True)
+    # Proposed alarm policy + Secure-application adapter dry run (host/synthetic).
+    alarm_test = work / ("alarm-policy-check.exe" if os.name == "nt" else "alarm-policy-check")
+    subprocess.run([cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                    "-I", str(ROOT / "firmware"),
+                    str(ROOT / "firmware/fault_detection.c"),
+                    str(ROOT / "firmware/alarm_policy.c"),
+                    str(ROOT / "firmware/fault_monitor.c"),
+                    str(ROOT / "host/tests/test_alarm_policy.c"), "-o", str(alarm_test)],
+                   env=compiler_env, check=True)
+    subprocess.run([str(alarm_test)], env=compiler_env, check=True)
+    # The proposed Secure wiring must also compile warning-free.
+    wiring_test = work / ("fault-wiring-check.exe" if os.name == "nt" else "fault-wiring-check")
+    subprocess.run([cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                    "-I", str(ROOT / "firmware"),
+                    str(ROOT / "firmware/fault_detection.c"),
+                    str(ROOT / "firmware/alarm_policy.c"),
+                    str(ROOT / "firmware/fault_monitor.c"),
+                    str(ROOT / "host/tests/check_fault_monitor_build.c"),
+                    "-o", str(wiring_test)], env=compiler_env, check=True)
+    subprocess.run([str(wiring_test)], env=compiler_env, check=True)
     firmware_test = work / ("firmware-check.exe" if os.name == "nt" else "firmware-check")
     subprocess.run([cc, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
                     str(ROOT / "firmware/window.c"), str(ROOT / "firmware/capture.c"),
@@ -191,7 +211,8 @@ def run(work, output):
     expect_rejection(signed(malformed), PUBLIC_FIXTURE_KEY, db, "count mismatch")
     verify(signed(fresh), PUBLIC_FIXTURE_KEY, 1, db, synthetic=True)
     expect_rejection(frame, PUBLIC_FIXTURE_KEY, db, "stale")
-    print("PASS: native C build, portable fault detector, nine synthetic windows, feature and fault checks, "
+    print("PASS: native C build, portable fault detector, proposed alarm policy + Secure wiring, "
+          "nine synthetic windows, feature and fault checks, "
           "wire agreement, UART framing, C RFC 4231 HMAC, CMSE gateway bounds, C1/B1 isolation harness, "
           "invalid input, restart freshness and reboot ordering.")
     if output:

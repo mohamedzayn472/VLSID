@@ -1,0 +1,25 @@
+# ThermoSeal fault detector + proposed alarm policy
+# Cortex-M33 cross-compile evidence
+# Generated: 2026-12-02T07:25:23Z
+
+## Compiler
+arm-none-eabi-gcc.exe (Arm GNU Toolchain 13.2.rel1 (Build arm-13.7)) 13.2.1 20231009
+
+## Commands and results
+$ arm-none-eabi-gcc -mcpu=cortex-m33 -mthumb -mfloat-abi=soft -std=c11 -O2 -Wall -Wextra -Werror -mcmse -I firmware -c firmware/fault_detection.c
+  -> OK
+$ arm-none-eabi-gcc -mcpu=cortex-m33 -mthumb -mfloat-abi=soft -std=c11 -O2 -Wall -Wextra -Werror -mcmse -I firmware -c firmware/alarm_policy.c
+  -> OK
+$ arm-none-eabi-gcc -mcpu=cortex-m33 -mthumb -mfloat-abi=soft -std=c11 -O2 -Wall -Wextra -Werror -mcmse -I firmware -c firmware/fault_monitor.c
+  -> OK
+
+## Object sizes
+   text	   data	    bss	    dec	    hex	filename
+   1372	      0	      0	   1372	    55c	fault_detection.o
+    464	      0	      0	    464	    1d0	alarm_policy.o
+    688	      0	      0	    688	    2b0	fault_monitor.o
+
+## Prohibited-symbol check (expect none)
+fault_detection: none
+alarm_policy: none
+fault_monitor: none
