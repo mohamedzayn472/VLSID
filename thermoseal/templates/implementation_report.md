@@ -10,7 +10,7 @@ The current results establish the portable measurement and verification pipeline
 
 ## System and implementation
 
-- **Target hardware:** Confirmed `BGK-RA6E2` from QuickConnect Beginner’s Kit V2.0 (`QC-BEKITPOC2Z`), MCU `R7FA6E2BB3CFM#AA0` (64-pin LQFP, 256 KB code flash, 40 KB SRAM, 4 KB data flash). Exact PCB revision, NTC thermistor part number/lot labels (`N01–N08`), and H’s name await confirmation. The [roster](../docs/decision_and_contribution_log.md) identifies F, V and D.
+- **Target hardware:** Confirmed `BGK-RA6E2` from QuickConnect Beginner’s Kit V2.0 (`QC-BEKITPOC2Z`), MCU `R7FA6E2BB3CFM#AA0` (64-pin LQFP, 256 KB code flash, 40 KB SRAM, 4 KB data flash). Rohan Kishore P owns hardware and procurement. The PCB revision, NTC part number and lot labels (`N01–N08`) await confirmation. See the [team roster](../docs/decision_and_contribution_log.md).
 - **Schematic-verified BGK-RA6E2 routing (`QC Beginner Kit_SCH-20240416.pdf`):**
   - Excitation DAC: `P014` (`DA0`, `U1` pin 53) on `PMOD2` pin 10 / `J4` pin 12.
   - Sense ADC: `P000` (`AN000`, `U1` pin 64) on Arduino `J6` pin 1 (`A0`) / `J4` pin 1; `AVCC0`/`VREFH0` tied to `3.3V` (`U2` `ISL80102IRAJZ`, `3.3125 V` nominal) via closed jumpers `E11`/`E16` (`E18` open).
@@ -39,7 +39,7 @@ The numerical results below come from synthetic or host tests. The [board eviden
 ## On-board video and release checklist
 
 - [ ] Confirm committee report template, `21 Dec 2026 11:59 PM` time zone, and whether early-December START upload is required.
-- [ ] Confirm H’s name and record BGK-RA6E2 PCB revision, NTC part number, and lot labels.
+- [ ] Record the BGK-RA6E2 PCB revision, NTC part number, and lot labels.
 - [x] Identify the paired Secure and Non-secure development ELF/map artifacts.
 - [ ] Archive clean integration build logs and demonstrate a reproducible product build.
 - [ ] Complete Bench Checks 1–3 (board/UART bring-up, fixed-resistor divider + scope loading, initial NTC trace, then ≥3 sensors × ≥20 attempts with reseating and both sockets).
