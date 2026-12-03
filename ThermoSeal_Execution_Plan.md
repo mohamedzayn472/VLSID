@@ -1,5 +1,7 @@
 # ThermoSeal execution plan
 
+**Schedule update · 3 December 2026.** The kit is in hand. The analog components are expected 7 December. The dated November plan below records the original sequence. Use the [live tracker](README.md) for current dates. Sunday 6 December is the software and bench-preparation handoff. The physical pilot follows receipt, loopback and fixed-resistor checks.
+
 **VLSID 2027 Design Contest · Platform 2 · Team planning draft · 30 November 2026**
 
 ThermoSeal asks whether the self-heating response of an inexpensive thermistor can identify the sensor and reveal early faults. The RA6E2 would control the excitation and sampling in its Secure world, then authenticate each measurement window for a PC verifier. The first experiment should establish whether the thermal signal survives real board noise and remounting. Everything that depends on that signal follows from this result.

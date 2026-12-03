@@ -1,5 +1,9 @@
 # ThermoSeal Decision, Contribution & AI-Assistance Log
 
+**3 December update.** F holds the board. Remaining analog components are expected 7 December, following the 6 December software handoff. The roster below is current. The dated procurement and pilot decisions are historical. The [README tracker](../../README.md) and [December 3 review](project_review_2026-12-03.md) record the current gates.
+
+The 3 December documentation review used Codex to inventory artifacts, compare build hashes and rerun host tests. F and D own final sign-off on board evidence.
+
 Maintain this log at the end of every lab or integration session (`ThermoSeal_Execution_Plan.md`).
 
 ---

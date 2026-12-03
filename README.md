@@ -1,62 +1,39 @@
-# ThermoSeal — VLSID 2027 Design Contest (Platform 2)
+# ThermoSeal · VLSID 2027 Design Contest
 
-**Challenge-Bound Sensor Authentication with TrustZone-Isolated Real-Time Fault Detection**  
-**Target Kit:** Renesas QuickConnect Beginner’s Kit V2.0 (`BGK-RA6E2` / `QC-BEKITPOC2Z`, MCU `R7FA6E2BB3CFM`)  
-**Current Stage:** **Pre-hardware handoff in progress**  
-**Working Deadline:** `21 Dec 2026, 11:59 PM` (aim to upload `20 Dec`; time zone, early-December START upload rule, and official report template pending confirmation)  
-**Last Updated:** `2026-12-01`
+ThermoSeal uses the **Renesas BGK-RA6E2** to study whether a thermistor’s response to a controlled heating pulse can identify the bead and reveal faults. Secure firmware is intended to drive and sample the NTC, seal each measurement window, and control the alarm. The PC checks the record’s authenticity and freshness. The physical identity claim depends on repeatable measurements from real beads. A TMP117, if used, supplies reference temperature only.
 
----
+## Team tracker · 3 December 2026
 
-## Team progress tracker
+**The board is in hand.** The team has a working TrustZone development build, archived board-only checkpoints, and two passing laptop handoffs. The remaining analog components are expected **Monday, 7 December**. **Sunday, 6 December** is the deadline for software, fixture plans and evidence handoffs. The first physical enrollment and pilot follow delivery and bring-up. [Live tracker](https://github.com/mohamedzayn472/VLSID/issues/1) · [Review and checksums](thermoseal/docs/project_review_2026-12-03.md)
 
-**Pre-hardware handoff due Sunday, 6 December 2026.** Hardware is expected **Monday, 7 December 2026**. The former 3 December bench session and 6 December physical pilot decision are superseded. The [team tracker and Antigravity checklist](https://github.com/mohamedzayn472/VLSID/issues/1) links all four assignments.
-
-### Done
-
-- [x] **F · Firmware:** Portable C firmware, TSW1 framing, and gateway checks passed on the host. The kit pinout is mapped. [Firmware review](thermoseal/docs/role_f_firmware_review.md)
-- [x] **V · Verification:** The Phase 1 host receiver, SQLite verifier and synthetic pilot analyzer are in place. The previous verification run recorded 5/5 tests passing. [Verification suite](verification/) · [Existing run evidence](thermoseal/templates/runs.csv)
-- [x] **D · Evidence:** The host isolation harness, comparison runbook, claims register and video shot list are in place. [Isolation runbook](thermoseal/isolation/ISOLATION_TEST_PLAN.md) · [Claims register](thermoseal/templates/claims.csv) · [Video shot list](thermoseal/docs/video_shot_list.md)
-
-### Open for Sunday’s handoff
-
-| Role and owner | Working branch | Acceptance evidence |
+| Workstream | Completed and verified | Next acceptance check |
 | --- | --- | --- |
-| **F** · Mohamed Zayn Ismail | [`role/f-firmware`](https://github.com/mohamedzayn472/VLSID/tree/role/f-firmware) | Attach the flat `role_f_blinky` compile log, then separate Secure and Non-secure FSP logs, ELF build IDs and linker maps. Record the exact blocker for each missing build. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) |
-| **H** · Name pending | [`role/h-hardware`](https://github.com/mohamedzayn472/VLSID/tree/role/h-hardware) | Update the component register with sources, quantities and NTC part/lot status. Attach the annotated divider and socket diagram and a blank bench worksheet. [#3](https://github.com/mohamedzayn472/VLSID/issues/3) |
-| **V** · Shathish K | [`role/v-verification`](https://github.com/mohamedzayn472/VLSID/tree/role/v-verification) | Rerun host preflight twice in fresh directories, confirm the reference digest and freshness verdicts, and report the pytest and synthetic pilot results. [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
-| **D** · Aswin Annamalai M | [`role/d-evidence`](https://github.com/mohamedzayn472/VLSID/tree/role/d-evidence) | Reconcile dated handoff documents with the new schedule, trace a claim to its run ID and checksum, and prepare Monday’s blank evidence handoff. [#5](https://github.com/mohamedzayn472/VLSID/issues/5) |
+| Portable firmware and PC verification | Two clean host preflights produced the frozen TSW1 digest. All five receiver, verifier and pilot tests passed. | V records the reviewed commit and prepares capture of a real signed window over SCI0. [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
+| Board firmware | Flat, Secure and Non-secure ELF/map pairs are present. Saved board captures cover repeated gateway calls, selected memory protections, Flash retention and a controlled software reset. | F publishes the reproducible project inputs and clean build logs, resolves the Secure stack and Flash layout, then links the application. D documents the matched flat/TrustZone comparison. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) · [#5](https://github.com/mohamedzayn472/VLSID/issues/5) |
+| Authentication teammate | The packaged C tests and C-to-Python challenge handoff passed on the host, including simulated interruptions to persistent state. | Submit the tested source under [authentication handoff #8](https://github.com/mohamedzayn472/VLSID/issues/8). With V, document enrollment from clean windows and rehearse first boot with no profile. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) · [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
+| Fault-detection teammate | Portable detector tests passed. The base detector is in [open PR #7](https://github.com/mohamedzayn472/VLSID/pull/7). | For [alarm handoff #9](https://github.com/mohamedzayn472/VLSID/issues/9), publish one buildable alarm revision with the wiring example and regression tests. Demonstrate warning, recovery and clear behavior before F integrates LED1. [Alarm branch](https://github.com/mohamedzayn472/VLSID/tree/feature/fault-detector-alarm-handoff) · [#2](https://github.com/mohamedzayn472/VLSID/issues/2) |
+| Analog fixture and sensor study | Kit pin routing is documented. H has a component register and bench checklist. | H confirms delivered parts, identities and lots, records the fixed-resistor baseline, then runs the labeled NTC pilot with F and V. [#3](https://github.com/mohamedzayn472/VLSID/issues/3) |
+| Evidence and submission | Claims and run registers, isolation comparison plan, report outline and video shot list exist. | D links each result to a build, run and checksum, confirms the remaining organizer instructions, and prepares the demo record. [#5](https://github.com/mohamedzayn472/VLSID/issues/5) |
 
-Each owner links their PR or evidence handoff in their ticket and gives the exact commit for review. Use the issue links for live status. Update this README when an owner, blocker, milestone or verified result changes. D also records the chairs’ guidance when it arrives and updates the roster once H confirms their name. The [contribution log](thermoseal/docs/decision_and_contribution_log.md) tracks the roster.
+### Who owns the Sunday handoff
 
-### Antigravity review
+| Owner | Branch | Due 6 December |
+| --- | --- | --- |
+| F · Mohamed Zayn Ismail | [role/f-firmware](https://github.com/mohamedzayn472/VLSID/tree/role/f-firmware) | Reproducible build handoff, memory budget and integration order for authentication, detection and UART. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) |
+| H · name awaiting confirmation | [role/h-hardware](https://github.com/mohamedzayn472/VLSID/tree/role/h-hardware) | Parts status, sourced socket diagram and blank bench worksheet. Record quantities and measurements on receipt. [#3](https://github.com/mohamedzayn472/VLSID/issues/3) |
+| V · Shathish K | [role/v-verification](https://github.com/mohamedzayn472/VLSID/tree/role/v-verification) | Host verification record, enrollment worksheet, pilot rehearsal and fresh/duplicate verdicts. [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
+| D · Aswin Annamalai M | [role/d-evidence](https://github.com/mohamedzayn472/VLSID/tree/role/d-evidence) | Trace claims to evidence, prepare Monday’s run sheet and record outstanding organizer decisions. [#5](https://github.com/mohamedzayn472/VLSID/issues/5) |
 
-1. Open the linked role ticket and PR or evidence commit. Check the changed paths and acceptance criteria against a clean checkout of the submitted commit.
-2. Reproduce applicable checks. Record tool versions, commands, exit statuses and evidence links. Use fresh output directories or databases for independent runs.
-3. Record **PASS**, **FAIL** or **BLOCKED** for each criterion and give the owner and next action for each gap. Label evidence **host**, **synthetic**, **target build only** or **pending hardware**. Details and the verdict table are in [issue #1](https://github.com/mohamedzayn472/VLSID/issues/1).
+### Bench and submission milestones
 
-### After hardware arrives
+1. **7 December, subject to delivery.** F and H check the loopback and fixed resistor before recording a labeled NTC. Start unenrolled. V prepares the first real profile from accepted enrollment windows. F loads it and V evaluates later held-out windows.
+2. **Physical pilot.** Attempt at least 20 cycles on each of at least three labeled beads, including reseating and both sockets. Record every attempt, including poor fits and dropouts. V compares within-bead variation with between-bead separation before the team decides whether to proceed.
+3. **10 December, internal demo target.** Capture one live thermal window, verify it on the PC, reject its duplicate, and record the Secure LED1 response to a controlled sensor fault. D saves an uncut take with the run ID.
+4. **After the minimum demo.** Complete the physical controls, drift comparison and eight-bead, two-lot study at two temperatures as materials and time allow. Record attempted denominators and deferred comparisons. The working upload target is **20 December**, ahead of the team’s recorded **21 December, 11:59 PM** deadline. D is tracking the time zone, early START upload requirement and report template.
 
-- [ ] **F + D:** Confirm receipt, board revision and lab access. Verify the paired firmware on the kit and record the TrustZone isolation comparison.
-- [ ] **F + H:** Run the DAC/ADC loopback, fixed-resistor check and first NTC capture. Verify UART VCOM, provisioning and the Secure alarm when the build is ready.
-- [ ] **H + F + V:** Run the physical pilot with at least 3 NTCs and 20 attempted cycles per sensor, including reseating and both sockets. Record within-sensor and between-sensor spread before the go/no-go decision.
-- [ ] **F + V + D:** Log the `E1`/`E2` physical controls and `B3` drift/dropout evidence. The 10 December minimum demo is a target, subject to successful bring-up. Schedule `E3` and the two-temperature study after the minimum demo.
+### Antigravity verification
 
-The TSW1 tag authenticates the record. The NTC thermal response is the sensor identity signal under study. TMP117 is an optional temperature reference. ThermoSeal hardware results are pending.
-
----
-
-## Completed So Far
-
-- [x] **Signal processing & wire protocol (`TSW1` v1):** `thermoseal/firmware/window.c` fits `baseline_mohm`, `gain_mohm_per_mw`, and `tau_ms`, gates CUSUM drift updates on `TS_ID_MISMATCH` so impostors do not poison enrolled drift history, and matches the `normal.bin` v1 reference digest (`ecf8958b...`). Full spec in [thermoseal/PROTOCOL_V1.md](thermoseal/PROTOCOL_V1.md).
-- [x] **Secure capture & defensive scrubbing:** `thermoseal/firmware/capture.c` scrubs window/health scratch state on all exits and zeroes `secure_frame` on encode/tag failure so zero unauthenticated bytes leave Secure RAM.
-- [x] **Portable cryptography & CMSE gateway:** Added pure C11 SHA-256 / HMAC-SHA-256 + constant-time compare ([hmac_sha256.c](thermoseal/firmware/hmac_sha256.c)) and Non-Secure Callable boundary service ([gateway.c](thermoseal/firmware/gateway.c)) with `cmse_check_address_range` support on ARMv8-M Secure builds.
-- [x] **Automated host tests & SQLite freshness verifier:** [thermoseal/host/check_firmware.c](thermoseal/host/check_firmware.c), [check_capture.c](thermoseal/host/check_capture.c), [preflight.py](thermoseal/host/preflight.py), [verifier.py](thermoseal/host/verifier.py), and [run_synthetic_controls.py](thermoseal/host/run_synthetic_controls.py).
-- [x] **Security review, board handoff & active registers:** Created [thermoseal/SECURITY_REVIEW.md](thermoseal/SECURITY_REVIEW.md) and updated [thermoseal/BOARD_HANDOFF.md](thermoseal/BOARD_HANDOFF.md) plus `thermoseal/templates/{claims.csv,components.csv,runs.csv,implementation_report.md}`.
-- [x] **Initial LED Blinky:** The team recorded this standalone check on `2026-11-30`. ThermoSeal bench verification is pending.
-- [x] **4-role execution plan & hardware checklists:** Full checklists (market + online conditional parts), drop-in AFE firmware prep, TRNG/`SSD` key provisioning steps, and the original board schedule added to [ThermoSeal_Execution_Plan.md](ThermoSeal_Execution_Plan.md#revised-4-role-execution-addendum-30-nov--10-dec).
-
----
+Review the exact commit in the owner’s ticket. Reproduce host checks with fresh outputs, compare the hashes, and trace board observations to the matching artifact. Record **PASS**, **FAIL** or **BLOCKED** for each criterion, together with the evidence type, owner and next action. Record the first sensor profile, live UART, integrated alarm and thermal performance under their own physical run IDs. [Review commands and acceptance criteria](thermoseal/docs/project_review_2026-12-03.md) · [Verdict table](https://github.com/mohamedzayn472/VLSID/issues/1)
 
 ## Daily 10-Minute Handoff Template
 
@@ -106,6 +83,8 @@ python -B .\thermoseal\host\run_synthetic_controls.py --output .\thermoseal\evid
 ---
 
 ## Progress Log
+
+- **2026-12-03.** Rechecked the host baseline and both teammate packages, indexed the board archive and matched the latest paired build to its backup. See the [December evidence review](thermoseal/docs/project_review_2026-12-03.md).
 
 - **`2026-12-01` (Team tracker):** Published role assignments, branch links and the Antigravity review checklist. The software handoff is due 6 December. Hardware is expected 7 December. [Team tracker](https://github.com/mohamedzayn472/VLSID/issues/1)
 

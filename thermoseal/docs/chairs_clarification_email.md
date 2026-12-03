@@ -1,6 +1,6 @@
-# VLSID 2027 Design Contest Chairs — Clarification Email Draft
+# VLSID 2027 Design Contest Chairs · clarification record
 
-*Send from the team's registered email before 3 Dec. Keep personal emails, portal credentials, and the chairs' private reply outside repo commits; record only the confirmed policy rules below.*
+The team sent the clarification email. D is tracking the reply. The draft below records the questions asked. Enter confirmed requirements in the table when the chairs respond.
 
 ---
 

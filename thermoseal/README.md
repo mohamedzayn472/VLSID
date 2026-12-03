@@ -1,6 +1,6 @@
 # ThermoSeal laptop preflight
 
-The code here lets the firmware and analysis teams agree on a measurement record, process it on a PC and verify it before the first lab session. The hardware target is the BGK-RA6E2 from the QuickConnect Beginner’s Kit V2.0, with MCU R7FA6E2BB3CFM. The C capture service is ready for a BGK board adapter. Its hardware callbacks, per-device key provider and paired FSP projects are still open. All included test data are synthetic.
+The firmware and analysis teams use these tools to process and verify a measurement record on a PC. The target is the BGK-RA6E2 (R7FA6E2BB3CFM). A paired FSP development build exists. The acquisition callbacks, device-key provider and signed UART path still require product integration. The bundled fixtures are synthetic. [Current build and evidence review](docs/project_review_2026-12-03.md)
 
 ## Run from the VLSID folder
 

@@ -1,5 +1,7 @@
 # Role F firmware review
 
+**Scope of this review.** The findings below describe the November teammate ZIP. The subsequent local workspace contains flat and paired ELF/map files and archived board observations. The [December 3 review](project_review_2026-12-03.md) records those results and the remaining product integration work.
+
 Reviewed the teammate’s VLSID-main ZIP against the project workspace. The ZIP contains an unpacked FSP 6.6.0 device pack, design notes, a placeholder Non-secure application and a draft Secure gateway wrapper. It contains no generated project pair, Arm ELF files, linker maps, build logs or board captures. Keep the reported BGK LED Blinky check separate from ThermoSeal target verification.
 
 | Checklist item | Verified here | What F needs to show next |
