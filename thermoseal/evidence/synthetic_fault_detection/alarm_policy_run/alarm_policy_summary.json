@@ -1,0 +1,60 @@
+{
+  "origin": "host/synthetic",
+  "classification": "PROPOSED ALARM POLICY DRY RUN; SYNTHETIC CLOCK AND SYNTHETIC TEMPERATURES; NOT A BOARD MEASUREMENT",
+  "detector_result_and_pc_verdict_recorded_separately": true,
+  "alarm_policy_result": "PASS",
+  "alarm_policy_rows": 593,
+  "alarm_policy_key_events": 20,
+  "alarm_policy_cases": [
+    "healthy_stream_and_intentional_idle",
+    "missing_samples_and_recovery",
+    "range_fault_and_warning",
+    "steady_temperature"
+  ],
+  "tsw1_verifier_result": "PASS",
+  "tsw1_fixtures": [
+    {
+      "fixture": "normal",
+      "sha256": "ecf8958bcc905625a316afd60e14a9b2acafb81f7855f23f1b2de566ae93dbea",
+      "first_attempt": "ACCEPT",
+      "verifier_flags": "probe|synthetic",
+      "verifier_sequence": 1,
+      "second_attempt": "REJECT",
+      "second_error": "stale boot or sequence"
+    },
+    {
+      "fixture": "jitter",
+      "sha256": "038c947f6508c81ecb1fe37065d33dfb2d1cce1ba9bd61977b2e12f3835b5cad",
+      "first_attempt": "ACCEPT",
+      "verifier_flags": "probe|synthetic",
+      "verifier_sequence": 2,
+      "second_attempt": "REJECT",
+      "second_error": "stale boot or sequence"
+    },
+    {
+      "fixture": "different_unit",
+      "sha256": "b6bccffdd0ffca7590e38b72a0f576aea3dbe75e46f6d17819f6e04bb9a9e1c5",
+      "first_attempt": "ACCEPT",
+      "verifier_flags": "probe|identity_mismatch|synthetic",
+      "verifier_sequence": 6,
+      "second_attempt": "REJECT",
+      "second_error": "stale boot or sequence"
+    },
+    {
+      "fixture": "recovery",
+      "sha256": "e3f2bf0a6bb48163a67070a4d530a982c374dfdd3ebfae4ad88120349a0d70db",
+      "first_attempt": "ACCEPT",
+      "verifier_flags": "probe|drift|synthetic",
+      "verifier_sequence": 9,
+      "second_attempt": "REJECT",
+      "second_error": "stale boot or sequence"
+    }
+  ],
+  "compiler": "clang version 22.1.8",
+  "limitations": [
+    "Synthetic temperatures and a synthetic monotonic clock; no ADC, AFE or thermistor.",
+    "Policy is PROPOSED and not approved; not wired into capture.c or gateway.c.",
+    "TSW1 v1 is unchanged; the verifier is the existing host/verifier.py.",
+    "Board behaviour, timing and analog accuracy remain unverified."
+  ]
+}

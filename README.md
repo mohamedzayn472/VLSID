@@ -97,4 +97,6 @@ python -B .\thermoseal\host\run_synthetic_controls.py --output .\thermoseal\evid
 
 - **`2026-11-30` (Role F review):** Reviewed the teammate’s ZIP and added the Non-secure TSW1 UART framer. The host preflight checks framing at both length limits. The paired FSP build and board measurements remain pending. [Firmware review](thermoseal/docs/role_f_firmware_review.md)
 
+- **`2026-12-02` (Fault-detector handoff):** Opened `feature/fault-detector-alarm-handoff` from PR #7 head `a26cff2`. Added a proposed alarm policy, a Secure-application adapter that owns the single `ts_fd_state`, a compile-checked wiring file, and a host dry run with a five-case scenario table. Detector and TSW1 v1 unchanged; policy **not approved** and **not wired**. [Firmware handoff](thermoseal/docs/FAULT_DETECTOR_FIRMWARE_HANDOFF.md) · [Alarm policy proposal](thermoseal/docs/ALARM_POLICY_PROPOSAL.md) · [Host/synthetic dry run](thermoseal/docs/ALARM_POLICY_DRY_RUN.md)
+
 > **Team Git Hygiene:** Never commit live device keys (`*.key`, `*.pem`), runtime SQLite databases (`*.sqlite`), `.env`, or private organizer emails (`.gitignore` already excludes common patterns). Always pull before starting a bench/firmware session and append a short line to the **Progress Log** when pushing milestones.
