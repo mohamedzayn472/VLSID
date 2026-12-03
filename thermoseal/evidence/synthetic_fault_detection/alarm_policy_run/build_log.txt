@@ -1,11 +1,16 @@
-compiler: C:\Users\Rohan Kishore\Downloads\VLSID-main-ThermoSeal-FaultDetection-Updated\VLSID-main\.tmpbuild\shim\gcc.EXE
-clang version 22.1.8
-python: 3.14.6 (tags/v3.14.6:c63aec6, Jun 10 2026, 10:26:10) [MSC v.1944 64 bit (AMD64)]
-origin: synthetic (virtual clock + synthetic temperatures)
-$ C:\Users\Rohan Kishore\Downloads\VLSID-main-ThermoSeal-FaultDetection-Updated\VLSID-main\.tmpbuild\shim\gcc.EXE -std=c11 -O2 -Wall -Wextra -Werror -I C:\Users\Rohan Kishore\src\vlsid-pr7\thermoseal\firmware C:\Users\Rohan Kishore\src\vlsid-pr7\thermoseal\firmware\fault_detection.c C:\Users\Rohan Kishore\src\vlsid-pr7\thermoseal\firmware\alarm_policy.c C:\Users\Rohan Kishore\src\vlsid-pr7\thermoseal\firmware\fault_monitor.c C:\Users\Rohan Kishore\src\vlsid-pr7\thermoseal\host\tests\test_alarm_policy.c -o C:\Users\Rohan Kishore\src\vlsid-pr7\thermoseal\evidence\synthetic_fault_detection\alarm_policy_run\alarm-policy-check.exe
+compiler: gcc.EXE
+gcc.EXE (Rev3, Built by MSYS2 project) 16.2.0
+python: 3.12.14 (main, Aug 25 2026, 14:01:42) [MSC v.1944 64 bit (AMD64)]
+origin: host/synthetic (virtual clock + synthetic temperatures)
+Build test_alarm_policy.c with fault_detection.c, alarm_policy.c and fault_monitor.c (-std=c11 -O2 -Wall -Wextra -Werror)
 
 
-$ C:\Users\Rohan Kishore\src\vlsid-pr7\thermoseal\evidence\synthetic_fault_detection\alarm_policy_run\alarm-policy-check.exe --csv
+Run alarm-policy-check --csv
+--- stderr (summary) ---
+RESULT: PASS (0 failure(s), 665 rows)
+PASS: proposed alarm policy dry run (host/synthetic)
+
+--- stdout (CSV) ---
 case,timestamp_ms,event,fault_flags,severity,temperature_mC,rate_mC_per_s,reference_present,sample_received,timestamp_valid,latched,expected,verdict
 healthy_stream_and_intentional_idle,0,sample,0,0,25000,0,0,1,1,0,no_fault,PASS
 healthy_stream_and_intentional_idle,250,sample,0,0,25000,0,0,1,1,0,no_fault,PASS
@@ -600,9 +605,78 @@ range_fault_and_warning,26275,recovery_ramp_in_range,0,0,25900,-4000,0,1,1,1,in_
 range_fault_and_warning,26750,rate_warning_while_latched,4,1,35000,19157,0,1,1,1,warning_leaves_latch_intact,PASS
 range_fault_and_warning,28000,operator_clear,0,0,25000,0,0,1,1,0,alarm_cleared,PASS
 range_fault_and_warning,28250,rate_warning_while_clear,4,1,40000,60000,0,1,1,0,warning_does_not_alarm,PASS
-RESULT: PASS (0 assertions, 593 rows)
-PASS: proposed alarm policy dry run (host/synthetic)
-
+rate_warning_during_recovery,250,range_high,6,2,120000,380000,0,1,1,1,critical_latch,PASS
+rate_warning_during_recovery,5000,in_range_clean,0,0,100000,-4210,0,1,1,1,in_range_no_critical,PASS
+rate_warning_during_recovery,5500,clean_run,0,0,100000,0,0,1,1,1,recovery_advanced,PASS
+rate_warning_during_recovery,5750,rate_warning_during_recovery,4,1,90000,-40000,0,1,1,1,warning_recorded_counter_reset_latch_held,PASS
+rate_warning_during_recovery,5750,denied_clear,4,1,90000,-40000,0,1,1,1,clear_denied_latch_held,PASS
+rate_warning_during_recovery,6500,clean_sequence,0,0,90000,0,0,1,1,1,recovery_ready,PASS
+rate_warning_during_recovery,6500,quiet_tick,0,0,0,0,0,0,1,1,clear_still_eligible,PASS
+rate_warning_during_recovery,6500,operator_clear,0,0,0,0,0,0,1,0,alarm_cleared_after_clean_run,PASS
+intermittent_warning,250,rate_edge_1,4,1,30000,20000,0,1,1,0,warning_no_latch,PASS
+intermittent_warning,500,clean,0,0,30000,0,0,1,1,0,no_fault,PASS
+intermittent_warning,750,rate_edge_2,4,1,27000,-12000,0,1,1,0,warning_no_latch,PASS
+intermittent_warning,1000,clean,0,0,27000,0,0,1,1,0,no_fault,PASS
+intermittent_warning,1250,rate_edge_3_intermittent,68,1,31000,16000,0,1,1,0,intermittent_detected_warning_no_latch,PASS
+intermittent_warning,1250,warning_categories,68,1,31000,16000,0,1,1,0,rate_and_intermittent_detected_drift_disabled,PASS
+intermittent_warning,1250,rate_status,68,1,31000,16000,0,1,1,0,RATE=DETECTED,PASS
+intermittent_warning,1250,drift_status,68,1,31000,16000,0,1,1,0,DRIFT=DISABLED,PASS
+intermittent_warning,1250,intermittent_status,68,1,31000,16000,0,1,1,0,INTERMITTENT=DETECTED,PASS
+warning_while_clear,250,rate_warning,4,1,40000,60000,0,1,1,0,warning_does_not_alarm,PASS
+warning_while_clear,250,drift_disabled,4,1,40000,60000,0,1,1,0,drift_disabled_by_default,PASS
+warning_while_latched,250,range_high,6,2,130000,420000,0,1,1,1,critical_latch,PASS
+warning_while_latched,5000,rate_warning_while_latched,4,1,25000,-22105,0,1,1,1,warning_leaves_latch_intact,PASS
+clean_recovery_and_clear,250,range_high,6,2,130000,420000,0,1,1,1,critical_latch,PASS
+clean_recovery_and_clear,8000,in_range,0,0,100000,-3870,0,1,1,1,no_critical_no_warning,PASS
+clean_recovery_and_clear,8250,clean_sample,0,0,100000,0,0,1,1,1,recovery_counter_advanced,PASS
+clean_recovery_and_clear,8500,clean_sample,0,0,100000,0,0,1,1,1,recovery_counter_advanced,PASS
+clean_recovery_and_clear,8750,clean_sample,0,0,100000,0,0,1,1,1,recovery_counter_advanced,PASS
+clean_recovery_and_clear,9000,clean_sample,0,0,100000,0,0,1,1,1,recovery_counter_advanced,PASS
+clean_recovery_and_clear,9000,recovery_count,0,0,100000,0,0,1,1,1,recovery_threshold_met,PASS
+clean_recovery_and_clear,9000,operator_clear,0,0,100000,0,0,1,1,0,alarm_cleared,PASS
+planned_pause_sample_arrival,250,sample_during_pause,0,0,25000,0,0,0,1,0,rejected_not_processed_not_monitoring,PASS
+planned_pause_sample_arrival,500,second_sample_during_pause,0,0,30000,0,0,0,1,0,rejected_and_counted,PASS
+planned_pause_sample_arrival,750,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,1000,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,1250,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,1500,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,1750,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,2000,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,2250,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,2500,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,2750,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,3000,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,3250,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,3500,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,3750,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,4000,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,4250,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,4500,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,4750,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,5000,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,5250,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,5500,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,5750,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,6000,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,6250,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,6500,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,6750,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,7000,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,7250,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,7500,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,7750,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,8000,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,8250,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,8500,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,8750,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,9000,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,9250,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,9500,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,9750,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,10000,pause_tick,0,0,0,0,0,0,1,0,no_timeout_no_stuck,PASS
+planned_pause_sample_arrival,10250,sample_after_resume,0,0,25000,0,0,1,1,0,processed_after_resume,PASS
+planned_pause_sample_arrival,12000,pre_timeout,0,0,0,0,0,0,1,0,no_timeout_yet,PASS
+planned_pause_sample_arrival,12250,post_resume_timeout,16,2,25000,0,0,0,1,1,timeout_rearmed_after_resume,PASS
 
 TSW1 normal: first attempt ACCEPT (sequence=1, flags=probe|synthetic)
 TSW1 normal: duplicate replay REJECT (stale boot or sequence)
@@ -612,3 +686,5 @@ TSW1 different_unit: first attempt ACCEPT (sequence=6, flags=probe|identity_mism
 TSW1 different_unit: duplicate replay REJECT (stale boot or sequence)
 TSW1 recovery: first attempt ACCEPT (sequence=9, flags=probe|drift|synthetic)
 TSW1 recovery: duplicate replay REJECT (stale boot or sequence)
+TSW1 unenrolled: first attempt ACCEPT (sequence=1, flags=probe|unenrolled|synthetic)
+TSW1 unenrolled: duplicate replay REJECT (stale boot or sequence)

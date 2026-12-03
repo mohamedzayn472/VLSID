@@ -1,60 +1,141 @@
 {
   "origin": "host/synthetic",
   "classification": "PROPOSED ALARM POLICY DRY RUN; SYNTHETIC CLOCK AND SYNTHETIC TEMPERATURES; NOT A BOARD MEASUREMENT",
+  "base_commit": "785a9dc91523b5c902f41bdf89fbe283039bf65d",
+  "working_tree_dirty": false,
   "detector_result_and_pc_verdict_recorded_separately": true,
   "alarm_policy_result": "PASS",
-  "alarm_policy_rows": 593,
-  "alarm_policy_key_events": 20,
+  "alarm_policy_summary_line": "RESULT: PASS (0 failure(s), 665 rows)",
+  "alarm_policy_rows": 665,
+  "alarm_policy_failures": 0,
+  "alarm_policy_key_events": 45,
   "alarm_policy_cases": [
+    "clean_recovery_and_clear",
     "healthy_stream_and_intentional_idle",
+    "intermittent_warning",
     "missing_samples_and_recovery",
+    "planned_pause_sample_arrival",
     "range_fault_and_warning",
-    "steady_temperature"
+    "rate_warning_during_recovery",
+    "steady_temperature",
+    "warning_while_clear",
+    "warning_while_latched"
+  ],
+  "warning_categories": {
+    "rate": "DETECTED",
+    "drift": "DISABLED",
+    "intermittent": "DETECTED"
+  },
+  "pause_arrival_test": "PASS",
+  "timeout_observability_limitation": "TSW1 v1 carries no fault status. The PC can see stalled sequence numbers but cannot independently distinguish a detector timeout from any other cause of missing messages. An out-of-band diagnostic channel remains an unresolved decision.",
+  "board_or_thermistor_used": false,
+  "csv_validation": [
+    {
+      "file": "alarm_policy_samples.csv",
+      "rows": 665,
+      "header": [
+        "case",
+        "timestamp_ms",
+        "event",
+        "fault_flags",
+        "severity",
+        "temperature_mC",
+        "rate_mC_per_s",
+        "reference_present",
+        "sample_received",
+        "timestamp_valid",
+        "latched",
+        "expected",
+        "verdict"
+      ]
+    },
+    {
+      "file": "alarm_policy_key_events.csv",
+      "rows": 45,
+      "header": [
+        "scenario",
+        "timestamp_ms",
+        "event",
+        "observed_flags_hex",
+        "severity",
+        "temperature_mC",
+        "rate_mC_per_s",
+        "reference_present",
+        "sample_received",
+        "timestamp_valid",
+        "alarm_latched",
+        "expected",
+        "verdict"
+      ]
+    },
+    {
+      "file": "tsw1_fixture_verdicts.csv",
+      "rows": 5,
+      "header": [
+        "fixture",
+        "sha256",
+        "first_attempt",
+        "verifier_flags",
+        "verifier_sequence",
+        "second_attempt",
+        "second_error"
+      ]
+    }
   ],
   "tsw1_verifier_result": "PASS",
   "tsw1_fixtures": [
     {
       "fixture": "normal",
       "sha256": "ecf8958bcc905625a316afd60e14a9b2acafb81f7855f23f1b2de566ae93dbea",
-      "first_attempt": "ACCEPT",
       "verifier_flags": "probe|synthetic",
       "verifier_sequence": 1,
-      "second_attempt": "REJECT",
-      "second_error": "stale boot or sequence"
+      "second_error": "stale boot or sequence",
+      "first_attempt": "ACCEPT",
+      "second_attempt": "REJECT"
     },
     {
       "fixture": "jitter",
       "sha256": "038c947f6508c81ecb1fe37065d33dfb2d1cce1ba9bd61977b2e12f3835b5cad",
-      "first_attempt": "ACCEPT",
       "verifier_flags": "probe|synthetic",
       "verifier_sequence": 2,
-      "second_attempt": "REJECT",
-      "second_error": "stale boot or sequence"
+      "second_error": "stale boot or sequence",
+      "first_attempt": "ACCEPT",
+      "second_attempt": "REJECT"
     },
     {
       "fixture": "different_unit",
       "sha256": "b6bccffdd0ffca7590e38b72a0f576aea3dbe75e46f6d17819f6e04bb9a9e1c5",
-      "first_attempt": "ACCEPT",
       "verifier_flags": "probe|identity_mismatch|synthetic",
       "verifier_sequence": 6,
-      "second_attempt": "REJECT",
-      "second_error": "stale boot or sequence"
+      "second_error": "stale boot or sequence",
+      "first_attempt": "ACCEPT",
+      "second_attempt": "REJECT"
     },
     {
       "fixture": "recovery",
       "sha256": "e3f2bf0a6bb48163a67070a4d530a982c374dfdd3ebfae4ad88120349a0d70db",
-      "first_attempt": "ACCEPT",
       "verifier_flags": "probe|drift|synthetic",
       "verifier_sequence": 9,
-      "second_attempt": "REJECT",
-      "second_error": "stale boot or sequence"
+      "second_error": "stale boot or sequence",
+      "first_attempt": "ACCEPT",
+      "second_attempt": "REJECT"
+    },
+    {
+      "fixture": "unenrolled",
+      "sha256": "8e44b99a3ddb0adecebcdd91e6997742b2b17540064f93fbc733486b11b67389",
+      "verifier_flags": "probe|unenrolled|synthetic",
+      "verifier_sequence": 1,
+      "second_error": "stale boot or sequence",
+      "first_attempt": "ACCEPT",
+      "second_attempt": "REJECT"
     }
   ],
-  "compiler": "clang version 22.1.8",
+  "compiler": "gcc.EXE (Rev3, Built by MSYS2 project) 16.2.0",
   "limitations": [
     "Synthetic temperatures and a synthetic monotonic clock; no ADC, AFE or thermistor.",
     "Policy is PROPOSED and not approved; not wired into capture.c or gateway.c.",
     "TSW1 v1 is unchanged; the verifier is the existing host/verifier.py.",
+    "The PC can observe stalled sequence numbers but cannot independently distinguish a detector timeout from other causes of missing messages.",
     "Board behaviour, timing and analog accuracy remain unverified."
   ]
 }
