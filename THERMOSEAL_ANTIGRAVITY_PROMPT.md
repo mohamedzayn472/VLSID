@@ -1,5 +1,7 @@
 # ThermoSeal master prompt for Antigravity
 
+For a teammate handoff review, start with the [current tracker](README.md), the [December 3 review](thermoseal/docs/project_review_2026-12-03.md) and [issue #1](https://github.com/mohamedzayn472/VLSID/issues/1). Identify the tested commit and evidence class for each criterion. The implementation brief below records the original project scope.
+
 Open the existing VLSID folder as the workspace. Give the following instructions to the Antigravity agent as one prompt.
 
 ## Assignment

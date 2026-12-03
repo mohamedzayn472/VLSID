@@ -1,8 +1,8 @@
-# ThermoSeal Defensive Security & TrustZone Review (Pre-Hardware)
+# ThermoSeal Defensive Security & TrustZone Review
 
 **Target:** `R7FA6E2BB3CFM` (Arm Cortex-M33 with TrustZone) on `BGK-RA6E2` (`QC-BEKITPOC2Z`)  
 **Scope:** Defensive partition review, Non-secure Callable (NSC) boundary validation, cryptographic hygiene, and current evaluation status (`C1`, `B1–B3`, `E1–E4`).  
-**Constraint:** No target FSP binary has been generated or flashed yet; board enforcement remains `Pending target / bench validation`.
+**Evidence as of 3 December.** The paired development build and selected board-only checkpoints are recorded in the [project review](docs/project_review_2026-12-03.md). The resource table tracks the integrated product and its remaining checks.
 
 ---
 
@@ -10,15 +10,15 @@
 
 | Resource | Owner | Peripheral / Artifact | Access Policy | Current Verification Status |
 | --- | --- | --- | --- | --- |
-| Analog excitation DAC | **Secure** | `DAC12` / `P014` (`DA0`, `PMOD2` pin 10) | Secure-only pin & peripheral attribution (SAU/IDAU + PmnPFS) | Designed; pending FSP 6.6.0 project generation & board test |
-| Analog sense ADC | **Secure** | `ADC12` (`AN000` / `P000`, `J6` pin 1) | Secure-only peripheral & interrupt attribution | Designed; pending FSP 6.6.0 project generation & board test |
-| Acquisition timer & DMA | **Secure** | `GPT` timer + `DTC` (if used) | Secure-only timer, event link, and DTC source/dest descriptors | Designed; pending FSP 6.6.0 project generation & board test |
+| Analog excitation DAC | **Secure** | `DAC12` / `P014` (`DA0`, `PMOD2` pin 10) | Secure-only pin & peripheral attribution (SAU/IDAU + PmnPFS) | Planned for the product build. Peripheral attribution and bench evidence pending. |
+| Analog sense ADC | **Secure** | `ADC12` (`AN000` / `P000`, `J6` pin 1) | Secure-only peripheral & interrupt attribution | Planned for the product build. Peripheral attribution and bench evidence pending. |
+| Acquisition timer & DMA | **Secure** | `GPT` timer + `DTC` (if used) | Secure-only timer, event link, and DTC source/dest descriptors | Planned for the product build. Peripheral attribution and bench evidence pending. |
 | Raw samples & fit workspace | **Secure** | `ts_window` stack buffer, `ts_gateway.last_frame` | Never mapped to NS; `ts_probe()` & `ts_gw_copy_frame()` zeroize after use | **Host C verified** (`capture.c`, `gateway.c`, `check_firmware.c`) |
 | Device key `K` & TRNG | **Secure** | Per-device 32-byte key + hardware entropy | Never leaves Secure RAM/flash; never logged or exposed via NSC | Designed (portable `hmac_sha256.c` tested; target key provider pending) |
-| Persistent boot counter `b` | **Secure** | 4 KB Data Flash monotonic state | Updated & durably committed before `ts_start()` sets `ready = 1`; fails closed on exhaustion | **Host C mocked & verified** (`check_firmware.c`); target flash driver pending |
+| Persistent boot counter `b` | **Secure** | 4 KB Data Flash monotonic state | Updated & durably committed before `ts_start()` sets `ready = 1`; fails closed on exhaustion | **Host C mocked & verified** (`check_firmware.c`); target boot-counter integration pending |
 | Alarm output GPIO | **Secure** | `LED1` (`P104`, active-HIGH via `R12`, unshared) | Secure-only GPIO; defaults active (`1`) on init, error, or fault | **Host C verified** (`check_capture.c`, `check_firmware.c`); board GPIO pending |
-| NSC gateway veneer | **NSC** | `ts_gw_run_probe`, `ts_gw_copy_frame`, `ts_gw_pending_length` | Validates `ns_out` & `ns_out_len` via `cmse_check_address_range` (`CMSE_NONSECURE \| CMSE_MPU_READWRITE`), length & overflow checks | **Host C verified** with `mock_ns_check`; real `__cmse_nonsecure_entry` pending FSP build |
-| Host UART transport | **Non-secure** | `SCI0` (`P411` TXD0 / `P410` RXD0 -> J-Link OB VCOM) | Receives only sealed, HMAC-authenticated frames copied out by `ts_gw_copy_frame()` | Designed; pending FSP Non-secure project |
+| NSC gateway veneer | **NSC** | `ts_gw_run_probe`, `ts_gw_copy_frame`, `ts_gw_pending_length` | Validates `ns_out` & `ns_out_len` via `cmse_check_address_range` (`CMSE_NONSECURE \| CMSE_MPU_READWRITE`), length & overflow checks | **Host C verified** with `mock_ns_check`; development version gateway exercised on board. The product capture gateway needs target evidence |
+| Host UART transport | **Non-secure** | `SCI0` (`P411` TXD0 / `P410` RXD0 -> J-Link OB VCOM) | Receives only sealed, HMAC-authenticated frames copied out by `ts_gw_copy_frame()` | Non-secure development build exists. Signed SCI0 capture pending |
 | Debug access lock | **Deployment assumption** | SWD (`P108`/`P300`) & J-Link OB (`U3`) | Kept unlocked/recoverable in lab; production deployment assumes debug lock | Deployment assumption documented in `VLSID_Report.pdf` & `BOARD_HANDOFF.md` |
 
 ---
@@ -41,10 +41,10 @@ Verified natively under `gcc -std=c11 -O2 -Wall -Wextra -Werror` via `host/check
 
 | ID | Description | Current Evidence Basis | Remaining Gap |
 | --- | --- | --- | --- |
-| **C1** | TrustZone-owned analog path & isolation | Portable C NSC gateway + bounds checks (`check_firmware.c`) | Paired FSP 6.6.0 TrustZone build & benign on-board isolation check (**B1**) |
+| **C1** | TrustZone-owned analog path & isolation | Host gateway checks and selected archived board observations (F04/F07/F08) | Full product resource conformance and matched B1 comparison |
 | **C2** | Shared thermal signature for identity & drift | Portable C `ts_analyze()` + synthetic 8-unit/CUSUM runs (`controls-v1`) | Real NTC pilot & held-out physical sessions on `BGK-RA6E2` |
 | **C3** | Repeatability, FAR/FRR, lot coverage | Synthetic pipeline check only (`controls-v1`; `identity.py` tests) | Physical NTC part/lot inventory, reseating, two-temperature study |
-| **B1** | No-TrustZone vs ThermoSeal isolation | Pending FSP generation | Paired target builds & benign conformance test on board |
+| **B1** | No-TrustZone vs ThermoSeal isolation | Flat and paired development ELFs exist. Matched B1/C1 comparison pending | Paired target builds & benign conformance test on board |
 | **B2** | HMAC-only vs physical challenge | Host `verifier.py` + `preflight.py` reject tampering/replay/fixed-resistor `poor_fit` | Physical fixed-resistor (**E1**) & replay (**E2**) trial series |
 | **B3** | Fixed threshold vs CUSUM | Synthetic `+10 Ω/step` comparison in `controls-v1` (window 14 vs 16/20) | Real physical stepped-resistor drift & switched-dropout traces |
 | **E1–E4** | Physical controls & reactive latency | `E1` synthetic control only (`fixed_resistor.bin`); `E2–E4` pending | Physical `500`-attempt controls (`E1`, `E2`) and authorized `E3`/`E4` data |

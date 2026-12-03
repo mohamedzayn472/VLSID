@@ -1,10 +1,10 @@
 # Board integration handoff
 
-The C files in `firmware/` are portable application code. The native build in `host/` exercises them with fixtures. A generated RA6E2 project, TrustZone partitions, hardware acquisition, target cryptographic provider and a linked board image still require integration. The team confirmed its BGK-RA6E2 from the QuickConnect Beginner’s Kit V2.0 (QC-BEKITPOC2Z). The NTC order code is pending.
+The board is in hand. The portable C core has passed host checks, and a paired RA6E2 development build exists. Integrating physical acquisition, target provisioning, signed UART output and the combined alarm remains open. The [December review](docs/project_review_2026-12-03.md) identifies the current build, stack and storage constraints.
 
 ## Build-only work for the BGK-RA6E2
 
-**Current status.** The Windows host preflight passes with MSYS2 GCC 16.2.0 and Python 3.12.14. The local target build is pending the Renesas configurator, FSP and Arm cross-compiler. Use a college lab PC with the toolchain already installed or set up one team build machine. The board can stay disconnected for compile and link.
+**Build handoff.** F has local flat, Secure and Non-secure build artifacts. Use the steps below to produce a clean integration build and supply the logs and configurations another teammate needs to reproduce it.
 
 1. Use the team-pinned **Renesas e² studio `2026-07`**, **FSP `6.6.0`**, and **GCC ARM Embedded `13.2.1.arm-13-7`** (matching the working `BGK-RA6E2` LED1 blinky build; note the upstream vendor BGK example baseline used FSP `6.1.0` / `13.3.1.arm-13-24`, which portable `thermoseal/firmware/*.c` does not depend on). Record the exact tool versions the build actually invokes. Check that the board wizard resolves `board.bgk_ra6e2` and MCU `R7FA6E2BB3CFM` (64-pin LQFP), or use the matching Renesas board support package if the profile is absent, and keep `Y1` disabled with internal `HOCO`. [Renesas FSP releases](https://github.com/renesas/fsp/releases) [Renesas BGK configuration](https://github.com/Renesas-Software-and-Digitalization/qcs_lab/blob/main/UniversityProgram/bgk_ra6e2_baremetal_customizeBlinkyApp/REQ2_Toggle_LED_With_button/bgk_ra6e2_baremetal/configuration.xml)
 2. Generate a matched bare-metal TrustZone Secure project and Non-secure project. Build Secure first and reference its generated interface/import library when linking Non-secure. Include only `firmware/window.c`, `firmware/capture.c`, `firmware/hmac_sha256.c` and `firmware/gateway.c` in the Secure application. Link the compiler's math library (`-lm`) if needed. Keep `host/` out of both images. Review code/data flash placement, stack use (`ts_analyze` allocates two 128-double arrays = `2,048` B on stack, plus `ts_window` ~`552` B in `ts_probe` — budget at least `4 KB` Secure main stack inside the `40 KB` SRAM), veneers, map sizes and Secure RAM against the actual partition.
@@ -22,7 +22,7 @@ Use `templates/components.csv`. First collect the data cable, divider resistor s
 | --- | --- | --- |
 | 1 | Identify the board, connector orientation, ground, reference and occupied PMODs. Verify the correct BSP boots and UART emits a known record. | Board revision photo, map, BSP/build ID and UART capture. |
 | 2 | Check a passive fixed-resistor divider. Measure unloaded/loaded drive, midpoint, settling, noise and ADC reference. Verify worst-case source loading against the datasheet, including probe capacitance. | Schematic revision, scope traces on both nodes, DMM values, instrument ranges and a run ID. |
-| 3 | Repeat thermistor heating/cooling, allow recovery, then reseat. Record ambient, drive, timing, actual NTC data and residuals. Compare with the control. | At least five pilot cycles as proposed in the plan, repeated after reseating. Decide whether signal, recovery and repeatability justify enrolling sensors. |
+| 3 | Repeat thermistor heating/cooling, allow recovery, then reseat. Record ambient, drive, timing, actual NTC data and residuals. Compare with the control. | Use initial cycles to establish signal and recovery. For the decision pilot, record at least 20 attempts per bead on at least three labeled beads, including reseating and both sockets. |
 
 The BGK manual shows Arduino A0/AN000 and UART TX on D1/P411 (figure 2), and P014 on PMOD2 (figure 4). P014 supports DA0 on this MCU. At the first bench session, check connector orientation and fitted PMODs against the BGK figures and the kit schematic in `QuickConnect Beginner's Kit PCB Design Files/RA6E2_MCU_Board/`. The 10 kΩ divider and 3.3 V reference in the laptop fixture are modeling inputs. Determine real thresholds, settling and allowed drive from the actual part and the bench data. Keep the fast electrical injection check and the slow thermal fit as separate experiments. The fixture implements the slow fit. [Kit manual](https://www.renesas.com/en/document/mat/qc-bekitpoc2z-manual) · [RA6E2 electrical specifications](https://www.renesas.com/en/document/dst/ra6e2-group-datasheet)
 
@@ -40,7 +40,7 @@ Verified from `QuickConnect Beginner's Kit PCB Design Files/RA6E2_MCU_Board/QC B
 | Host UART (`SCI0`) | `P411` (`TXD0`, 12), `P410` (`RXD0`, 13) | J-Link OB `U3` (`R7FA4M2AD3CFL` pins 23/22), Arduino `J5` pins 2/1 (`D1`/`D0`), `PMOD2` pins 2/3 | `U3` provides USB Virtual COM over `J8` Micro-USB B; `E46`/`E47` default **CLOSED** bridge `P411`/`P410` to `PMOD2` pins 2/3 |
 | Clocks (`Y1`, `Y2`) | `P213`/`P212` (9/10), `XCIN`/`XCOUT` (6/7) | `Y1` 24 MHz (DNF), `Y2` 32.768 kHz (fitted) | `Y1` is **DNF** in BOM: configure FSP to use internal **HOCO** (do not enable external main XTAL) |
 
-## Local toolchain audit & missing prerequisites (this PC)
+## Historical toolchain inventory · 30 November
 
 | Prerequisite | Audit Result (`2026-11-30`) | Owner | Exact Next Action / Command |
 | --- | --- | --- | --- |
