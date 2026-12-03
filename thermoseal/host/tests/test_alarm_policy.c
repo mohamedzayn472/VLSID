@@ -181,7 +181,6 @@ static void case_steady_temperature(ts_fm *m)
     ts_fd_result r;
     int latched = 0;
     uint32_t t;
-    uint32_t i;
     g_case = "steady_temperature";
 
     /* Idle (no excitation) at a constant 30 C for 30 s: no stuck fault. */
@@ -193,7 +192,7 @@ static void case_steady_temperature(ts_fm *m)
 
     /* Excitation asserted, temperature still flat: stuck after the timeout. */
     ts_fm_excitation_begin(m, 30250u);
-    for (t = 30250u, i = 0; t <= 49000u; t += DT_MS, ++i) {
+    for (t = 30250u; t <= 49000u; t += DT_MS) {
         int threshold = (t == 30250u + 15000u);
         int stuck_expected = (t >= 30250u + 15000u);
         (void)ts_fm_on_sample(m, 30000, t, 0, 0, &r, &latched);
@@ -288,6 +287,259 @@ static void case_range_and_warning(ts_fm *m)
 /* Handled by host/run_alarm_policy_dry_run.py so the C and PC records stay
  * distinct in the log. Nothing to do here. */
 
+/* --- case 6: warning categories and recovery counter --------------------- */
+
+/* Rate warning during recovery: a warning-bearing sample must be recorded,
+ * leave the latch unchanged, and must NOT advance the healthy counter, even
+ * while a latch is waiting out the hysteresis run. */
+static void case_rate_warning_during_recovery(ts_fm *m)
+{
+    ts_fd_result r;
+    int latched = 0;
+    uint32_t t;
+    uint32_t run_before;
+    g_case = "rate_warning_during_recovery";
+
+    (void)ts_fm_on_sample(m, 25000, 0, 0, 0, &r, &latched);
+
+    /* Latch with a critical range fault. */
+    (void)ts_fm_on_sample(m, 120000, 250u, 0, 0, &r, &latched);
+    emit(250, "range_high", &r, latched, "critical_latch",
+         has(&r, TS_FD_FAULT_RANGE_HIGH) && latched == 1);
+
+    /* Step back to the in-range boundary: 120 C -> 100 C over 4.75 s is
+     * 4.2 C/s, below the 5 C/s limit, so the step itself is clean. */
+    (void)ts_fm_on_sample(m, 100000, 5000u, 0, 0, &r, &latched);
+    emit(5000, "in_range_clean", &r, latched, "in_range_no_critical",
+         !has(&r, TS_FD_FAULT_RANGE_HIGH) && !has(&r, TS_FD_FAULT_RATE) &&
+         latched == 1);
+
+    /* Two clean samples, then a rate warning must reset the run. */
+    (void)ts_fm_on_sample(m, 100000, 5250u, 0, 0, &r, &latched);
+    (void)ts_fm_on_sample(m, 100000, 5500u, 0, 0, &r, &latched);
+    run_before = m->alarm.healthy_run;
+    emit(5500, "clean_run", &r, latched, "recovery_advanced",
+         latched == 1 && run_before >= 2u);
+
+    {
+        uint32_t warnings_before = m->alarm.warning_events;
+        uint32_t rate_before = m->alarm.rate_events;
+        /* In-range downward step: -40 C/s, a rate warning but no range fault. */
+        (void)ts_fm_on_sample(m, 90000, 5750u, 0, 0, &r, &latched);
+        emit(5750, "rate_warning_during_recovery", &r, latched,
+             "warning_recorded_counter_reset_latch_held",
+             has(&r, TS_FD_FAULT_RATE) && latched == 1 &&
+             m->alarm.warning_events == warnings_before + 1u &&
+             m->alarm.rate_events == rate_before + 1u &&
+             m->alarm.healthy_run == 0u);
+    }
+
+    /* A clear request now must be denied: the most recent sample was a warning
+     * and the recovery counter was reset. */
+    (void)ts_fm_request_clear(m, 5750u, &latched);
+    emit(5750, "denied_clear", &r, latched, "clear_denied_latch_held",
+         latched == 1);
+
+    /* Three clean samples, then an explicit clear. */
+    for (t = 6000u; t <= 6500u; t += DT_MS) {
+        (void)ts_fm_on_sample(m, 90000, t, 0, 0, &r, &latched);
+    }
+    emit(6500, "clean_sequence", &r, latched, "recovery_ready",
+         m->alarm.healthy_run >= m->alarm.config.clear_after_samples);
+    (void)ts_fm_tick(m, 6500u, &r, &latched);
+    emit(6500, "quiet_tick", &r, latched, "clear_still_eligible",
+         latched && m->alarm.last_clean_sample && m->alarm.healthy_run >= 3u);
+    (void)ts_fm_request_clear(m, 6500u, &latched);
+    emit(6500, "operator_clear", &r, latched, "alarm_cleared_after_clean_run",
+         latched == 0);
+}
+
+/* Intermittent warning: three distinct rate rising edges inside the window
+ * raise TS_FD_FAULT_INTERMITTENT. It is a real detection (not just a mask),
+ * it is reported, and it never latches the alarm. */
+static void case_intermittent_warning(ts_fm *m)
+{
+    ts_fd_result r;
+    int latched = 0;
+    g_case = "intermittent_warning";
+
+    /* Rate-plausible moves: each edge is a >5 C/s transition, each clear sample
+     * returns without a fault. No value leaves the configured range, so the
+     * only fault sources are warnings. */
+    (void)ts_fm_on_sample(m, 25000, 0, 0, 0, &r, &latched);
+    (void)ts_fm_on_sample(m, 30000, 250u, 0, 0, &r, &latched);   /* rate edge 1 */
+    emit(250, "rate_edge_1", &r, latched, "warning_no_latch",
+         has(&r, TS_FD_FAULT_RATE) && latched == 0 &&
+         (r.severity == TS_FD_SEVERITY_WARNING));
+
+    (void)ts_fm_on_sample(m, 30000, 500u, 0, 0, &r, &latched);
+    emit(500, "clean", &r, latched, "no_fault", r.fault_flags == 0u);
+
+    (void)ts_fm_on_sample(m, 27000, 750u, 0, 0, &r, &latched);   /* rate edge 2 */
+    emit(750, "rate_edge_2", &r, latched, "warning_no_latch",
+         has(&r, TS_FD_FAULT_RATE) && latched == 0 &&
+         m->alarm.intermittent_events == 0u);
+
+    (void)ts_fm_on_sample(m, 27000, 1000u, 0, 0, &r, &latched);
+    emit(1000, "clean", &r, latched, "no_fault", r.fault_flags == 0u);
+
+    (void)ts_fm_on_sample(m, 31000, 1250u, 0, 0, &r, &latched);  /* rate edge 3 */
+    emit(1250, "rate_edge_3_intermittent", &r, latched,
+         "intermittent_detected_warning_no_latch",
+         has(&r, TS_FD_FAULT_INTERMITTENT) && latched == 0 &&
+         r.severity == TS_FD_SEVERITY_WARNING &&
+         m->alarm.intermittent_events > 0u);
+
+    emit(1250, "warning_categories", &r, latched,
+         "rate_and_intermittent_detected_drift_disabled",
+         ts_alarm_rate_state(&m->alarm) == TS_ALARM_WARNING_DETECTED &&
+         ts_alarm_intermittent_state(&m->alarm) == TS_ALARM_WARNING_DETECTED &&
+         ts_alarm_drift_state(&m->alarm) == TS_ALARM_WARNING_DISABLED);
+
+    /* One row per category so the evidence states each verdict explicitly
+     * rather than hiding it behind a combined assertion. */
+    emit(1250, "rate_status", &r, latched, "RATE=DETECTED",
+         ts_alarm_rate_state(&m->alarm) == TS_ALARM_WARNING_DETECTED);
+    emit(1250, "drift_status", &r, latched, "DRIFT=DISABLED",
+         ts_alarm_drift_state(&m->alarm) == TS_ALARM_WARNING_DISABLED);
+    emit(1250, "intermittent_status", &r, latched, "INTERMITTENT=DETECTED",
+         ts_alarm_intermittent_state(&m->alarm) == TS_ALARM_WARNING_DETECTED);
+}
+
+/* Warning while the alarm is clear: it must stay clear and be recorded. */
+static void case_warning_while_clear(ts_fm *m)
+{
+    ts_fd_result r;
+    int latched = 0;
+    g_case = "warning_while_clear";
+
+    (void)ts_fm_on_sample(m, 25000, 0, 0, 0, &r, &latched);
+    (void)ts_fm_on_sample(m, 40000, 250u, 0, 0, &r, &latched);
+    emit(250, "rate_warning", &r, latched, "warning_does_not_alarm",
+         has(&r, TS_FD_FAULT_RATE) && latched == 0 &&
+         r.severity == TS_FD_SEVERITY_WARNING &&
+         m->alarm.alarm_events == 0u);
+    emit(250, "drift_disabled", &r, latched, "drift_disabled_by_default",
+         ts_alarm_drift_state(&m->alarm) == TS_ALARM_WARNING_DISABLED &&
+         m->alarm.drift_events == 0u);
+}
+
+/* Warning while the alarm is latched: latch and event count unchanged. */
+static void case_warning_while_latched(ts_fm *m)
+{
+    ts_fd_result r;
+    int latched = 0;
+    uint32_t alarms_before;
+    uint32_t warnings_before;
+    g_case = "warning_while_latched";
+
+    (void)ts_fm_on_sample(m, 25000, 0, 0, 0, &r, &latched);
+    (void)ts_fm_on_sample(m, 130000, 250u, 0, 0, &r, &latched);
+    emit(250, "range_high", &r, latched, "critical_latch",
+         has(&r, TS_FD_FAULT_RANGE_HIGH) && latched == 1);
+
+    alarms_before = m->alarm.alarm_events;
+    warnings_before = m->alarm.warnings_while_latched;
+    /* Back in range with a rate-warning-sized step. */
+    (void)ts_fm_on_sample(m, 25000, 5000u, 0, 0, &r, &latched);
+    emit(5000, "rate_warning_while_latched", &r, latched,
+         "warning_leaves_latch_intact",
+         has(&r, TS_FD_FAULT_RATE) && latched == 1 &&
+         m->alarm.alarm_events == alarms_before &&
+         m->alarm.warnings_while_latched == warnings_before + 1u &&
+         m->alarm.healthy_run == 0u);
+}
+
+/* Clean accepted samples advance the recovery counter; warning and critical
+ * samples do not. Then an explicit clear succeeds. */
+static void case_clean_recovery_and_clear(ts_fm *m)
+{
+    ts_fd_result r;
+    int latched = 0;
+    uint32_t t;
+    g_case = "clean_recovery_and_clear";
+
+    (void)ts_fm_on_sample(m, 25000, 0, 0, 0, &r, &latched);
+    (void)ts_fm_on_sample(m, 130000, 250u, 0, 0, &r, &latched);
+    emit(250, "range_high", &r, latched, "critical_latch", latched == 1);
+
+    /* Step back inside the valid range: 130 C -> 100 C over 7.75 s is
+     * 3.9 C/s, below the 5 C/s limit, so the step itself is clean. Then take
+     * clean samples and confirm each one advances the run by exactly one. */
+    (void)ts_fm_on_sample(m, 100000, 8000u, 0, 0, &r, &latched);
+    emit(8000, "in_range", &r, latched, "no_critical_no_warning",
+         !has(&r, TS_FD_FAULT_RANGE_HIGH) && !has(&r, TS_FD_FAULT_RATE));
+
+    for (t = 8250u; t <= 9000u; t += DT_MS) {
+        uint32_t before = m->alarm.healthy_run;
+        (void)ts_fm_on_sample(m, 100000, t, 0, 0, &r, &latched);
+        emit(t, "clean_sample", &r, latched, "recovery_counter_advanced",
+             m->alarm.healthy_run == before + 1u);
+    }
+
+    emit(9000, "recovery_count", &r, latched, "recovery_threshold_met",
+         m->alarm.healthy_run >= m->alarm.config.clear_after_samples);
+
+    (void)ts_fm_request_clear(m, 9000u, &latched);
+    emit(9000, "operator_clear", &r, latched, "alarm_cleared", latched == 0);
+}
+
+/* --- case 7: sample arriving during a declared planned pause ------------- */
+
+static void case_pause_sample_arrival(ts_fm *m)
+{
+    ts_fd_result r;
+    int latched = 0;
+    uint32_t t;
+    int rc;
+    uint32_t alarms_before;
+    g_case = "planned_pause_sample_arrival";
+
+    /* Declare a pause before any sample has arrived. */
+    (void)ts_fm_pause(m, 0u);
+    alarms_before = m->alarm.alarm_events;
+
+    /* Deliberately submit a sample while paused. */
+    rc = ts_fm_on_sample(m, 25000, 250u, 0, 0, &r, &latched);
+    emit(250, "sample_during_pause", &r, latched,
+         "rejected_not_processed_not_monitoring",
+         rc == 0 && m->paused_samples_rejected == 1u &&
+         m->samples_seen == 0u && m->monitoring_started == 0u &&
+         r.sample_received == 0u &&
+         !has(&r, TS_FD_FAULT_STUCK) && !has(&r, TS_FD_FAULT_TIMEOUT) &&
+         m->alarm.alarm_events == alarms_before &&
+         m->alarm.healthy_run == 0u);
+
+    /* A second delivery is also rejected and counted. */
+    rc = ts_fm_on_sample(m, 30000, 500u, 0, 0, &r, &latched);
+    emit(500, "second_sample_during_pause", &r, latched,
+         "rejected_and_counted",
+         rc == 0 && m->paused_samples_rejected == 2u && m->samples_seen == 0u);
+
+    /* Heartbeats during the pause produce no fault of any kind. */
+    for (t = 750u; t <= 10000u; t += DT_MS) {
+        (void)ts_fm_tick(m, t, &r, &latched);
+        emit(t, "pause_tick", &r, latched, "no_timeout_no_stuck",
+             r.fault_flags == 0u);
+    }
+
+    /* Resume re-arms the monitor: the next sample is processed normally. */
+    (void)ts_fm_resume(m, 10000u);
+    rc = ts_fm_on_sample(m, 25000, 10250u, 0, 0, &r, &latched);
+    emit(10250, "sample_after_resume", &r, latched, "processed_after_resume",
+         rc == 1 && m->samples_seen == 1u && m->monitoring_started == 1u &&
+         r.sample_received == 1u && r.fault_flags == 0u);
+
+    /* And timeout detection is re-armed: a real gap still times out. The
+     * timeout fires at 2000 ms after the 10250 ms sample, i.e. 12250 ms. */
+    (void)ts_fm_tick(m, 12000u, &r, &latched);
+    emit(12000, "pre_timeout", &r, latched, "no_timeout_yet",
+         !has(&r, TS_FD_FAULT_TIMEOUT) && latched == 0);
+    (void)ts_fm_tick(m, 12250u, &r, &latched);
+    emit(12250, "post_resume_timeout", &r, latched, "timeout_rearmed_after_resume",
+         has(&r, TS_FD_FAULT_TIMEOUT) && latched == 1);
+}
+
 static void reset_monitor(ts_fm *m)
 {
     (void)ts_fm_init(m, NULL);
@@ -299,8 +551,10 @@ int main(int argc, char **argv)
     int i;
 
     /* CSV rows go to stdout only when asked, so the preflight log stays short:
-     *   alarm-policy-check            -> one-line PASS/FAIL summary
-     *   alarm-policy-check --csv      -> full per-observation evidence table
+     *   alarm-policy-check            -> one-line PASS/FAIL summary on stdout
+     *   alarm-policy-check --csv      -> pure CSV on stdout, summary on stderr
+     * With --csv, stdout is exactly one header line plus one row per
+     * observation, so the evidence file parses with csv.DictReader.
      */
     for (i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--csv") == 0) g_emit_rows = 1;
@@ -320,13 +574,34 @@ int main(int argc, char **argv)
     case_steady_temperature(&m);
     reset_monitor(&m);
     case_range_and_warning(&m);
+    reset_monitor(&m);
+    case_rate_warning_during_recovery(&m);
+    reset_monitor(&m);
+    case_intermittent_warning(&m);
+    reset_monitor(&m);
+    case_warning_while_clear(&m);
+    reset_monitor(&m);
+    case_warning_while_latched(&m);
+    reset_monitor(&m);
+    case_clean_recovery_and_clear(&m);
+    reset_monitor(&m);
+    case_pause_sample_arrival(&m);
 
-    if (g_failures != 0) {
-        printf("RESULT: FAIL (%d assertion(s), %u rows)\n", g_failures,
-               (unsigned)g_row_count);
-        return 1;
+    /* The summary is never written to the CSV stream. */
+    if (g_emit_rows) {
+        fprintf(stderr, "RESULT: %s (%d failure(s), %u rows)\n",
+                g_failures == 0 ? "PASS" : "FAIL",
+                g_failures, (unsigned)g_row_count);
+        if (g_failures == 0) {
+            fprintf(stderr, "PASS: proposed alarm policy dry run (host/synthetic)\n");
+        }
+    } else {
+        printf("RESULT: %s (%d failure(s), %u rows)\n",
+               g_failures == 0 ? "PASS" : "FAIL",
+               g_failures, (unsigned)g_row_count);
+        if (g_failures == 0) {
+            printf("PASS: proposed alarm policy dry run (host/synthetic)\n");
+        }
     }
-    printf("RESULT: PASS (0 assertions, %u rows)\n", (unsigned)g_row_count);
-    printf("PASS: proposed alarm policy dry run (host/synthetic)\n");
-    return 0;
+    return g_failures == 0 ? 0 : 1;
 }

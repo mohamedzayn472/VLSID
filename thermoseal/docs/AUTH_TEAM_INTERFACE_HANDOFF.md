@@ -77,6 +77,15 @@ owners for one pin is not acceptable; `ALARM_POLICY_PROPOSAL.md` §3 proposes
 `LED1 = capture_alarm OR detector_latch` and asks the owner to confirm the single
 writer. Until then the detector latch stays a separate state.
 
+### 3b. Timeout observability under TSW1 v1
+
+TSW1 v1 carries **no fault status** and is not being changed. The PC can observe
+**stalled sequence numbers**, but that is not a timeout detector: any cause of
+missing messages looks identical from outside. A detector timeout is therefore
+**not independently observable by the PC** today. An out-of-band diagnostic
+channel is proposed but unapproved. This is recorded as an unresolved decision,
+not as working capability.
+
 ## 4. Hard boundaries until approval
 
 - Do **not** change `window.c`, `capture.c`, `gateway.c`, `hmac_sha256.c`,

@@ -31,8 +31,10 @@
  * Planned pauses: while the application deliberately stops sampling between
  * probes it must call ts_fm_pause(), and ts_fm_resume() before sampling again.
  * A paused monitor ignores ts_fm_tick(), so a planned gap is not reported as a
- * missing-sample timeout. Resuming clears temporal history. An UNPLANNED gap
- * during active sampling must NOT be paused: that is exactly the timeout case.
+ * missing-sample timeout. A sample that nevertheless arrives while paused is
+ * rejected by ts_fm_on_sample() and never reaches the detector. Resuming clears
+ * temporal history. An UNPLANNED gap during active sampling must NOT be paused:
+ * that is exactly the timeout case.
  */
 
 typedef struct {
@@ -49,6 +51,7 @@ typedef struct {
     uint32_t samples_seen;
     uint32_t ticks_seen;
     uint32_t paused_ticks;
+    uint32_t paused_samples_rejected;
     uint8_t excitation_expected;
     uint8_t monitoring_started;
     uint8_t paused;
@@ -72,7 +75,10 @@ int ts_fm_excitation_begin(ts_fm *monitor, uint32_t now_ms);
 void ts_fm_excitation_end(ts_fm *monitor);
 
 /* Declare a planned sampling pause (between probes). Ticks are ignored while
- * paused, so the gap is not a timeout; samples must not arrive while paused. */
+ * paused, so the gap is not a timeout. A sample submitted while paused is
+ * rejected by ts_fm_on_sample(): it does not reach the detector, does not
+ * restart monitoring and does not change the alarm. Rejected samples are
+ * counted in paused_samples_rejected. */
 int ts_fm_pause(ts_fm *monitor, uint32_t now_ms);
 
 /* End a planned pause and clear temporal history so the next sample starts

@@ -42,7 +42,7 @@ Expected tail of the log:
 
 ```
 PASS: ThermoSeal portable fault-detection unit tests
-RESULT: PASS (0 assertions, 593 rows)
+RESULT: PASS (0 failure(s), 664 rows)
 PASS: proposed alarm policy dry run (host/synthetic)
 PASS: native C build, portable fault detector, proposed alarm policy + Secure wiring, ...
 ```
@@ -68,11 +68,16 @@ gcc -std=c11 -O2 -Wall -Wextra -Werror -I thermoseal/firmware \
   thermoseal/firmware/alarm_policy.c \
   thermoseal/firmware/fault_monitor.c \
   thermoseal/host/tests/test_alarm_policy.c -o alarm-policy-check
-./alarm-policy-check            # one-line PASS/FAIL summary
-./alarm-policy-check --csv      # full per-observation evidence table
+./alarm-policy-check            # one-line PASS/FAIL summary on stdout
+./alarm-policy-check --csv      # pure CSV on stdout; summary goes to stderr
 ```
 
-Expected: `RESULT: PASS` and `PASS: proposed alarm policy dry run (host/synthetic)`.
+Expected: `RESULT: PASS (0 failure(s), 664 rows)` and
+`PASS: proposed alarm policy dry run (host/synthetic)`.
+
+With `--csv`, stdout is exactly one header plus one row per observation, so the
+file parses with `csv.DictReader` and contains no PASS/FAIL text. The summary is
+written to stderr and appears in `build_log.txt`.
 
 ## 2b. Regenerate the scenario evidence directory
 
@@ -82,7 +87,9 @@ py -B .\thermoseal\host\run_alarm_policy_dry_run.py `
 ```
 
 Writes the key-event CSV, the TSW1 fresh/duplicate verdict CSV, the summary JSON
-and the build log. See `docs/ALARM_POLICY_DRY_RUN.md`.
+and the build log. All three CSVs are validated with `csv.DictReader` before the
+script exits; a validation failure fails the run. See
+`docs/ALARM_POLICY_DRY_RUN.md`.
 
 ## 2c. Run the logic-model checks (no C compiler needed)
 

@@ -91,6 +91,23 @@ int ts_fm_on_sample(ts_fm *m, int32_t temperature_mC, uint32_t now_ms,
     if (m == NULL || !m->initialized) return 0;
     if (result == NULL) result = &local;
 
+    if (m->paused) {
+        /* Enforced pause contract: a sample must not arrive while a planned
+         * pause is declared. It is deliberately NOT processed: it must not run
+         * the detector, must not restart monitoring, must not create a stuck
+         * fault, must not create a timeout, and must not advance alarm
+         * recovery. The transport or scheduler that delivered it is in error. */
+        ++m->paused_samples_rejected;
+        (void)memset(result, 0, sizeof(*result));
+        result->temperature_mC = temperature_mC;
+        result->timestamp_valid = 1u;
+        result->sample_received = 0u;
+        if (latched != NULL) *latched = ts_fm_latched(m);
+        return 0;
+    }
+
+    /* A sample delivered during an unplanned gap is a legitimate recovery from
+     * a missing-sample episode; the detector rearms its own timeout on it. */
     ok = ts_fd_process(&m->fd, temperature_mC, now_ms,
                        (int)m->excitation_expected, reference_valid,
                        reference_mC, result);

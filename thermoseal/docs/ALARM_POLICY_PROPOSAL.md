@@ -37,23 +37,28 @@ approval.
 The latch clears **only** on an explicit, operator-initiated clear request
 (`ts_alarm_request_clear`), and only if both hold:
 
-1. the most recent detector result carries **no** critical source, and
-2. at least `clear_after_samples` **consecutive accepted samples** (default 3)
-   have arrived since the last critical result.
+1. the deciding detector result is a **clean sample** — accepted
+   (`sample_received == 1` and `timestamp_valid == 1`) and carrying **no**
+   critical source **and no warning source**, and
+2. at least `clear_after_samples` **consecutive clean accepted samples**
+   (default 3) have arrived since the last critical result.
 
 This is deliberate hysteresis. A latch that clears itself the moment a value
 returns to range is trivially defeated by an intermittent sensor. The
 consecutive-sample requirement also stops a single lucky reading from clearing a
-timeout that is still in progress. Note that "accepted sample" implies
-`sample_received == 1` **and** `timestamp_valid == 1`; a tick can never satisfy it.
+timeout that is still in progress. A warning-bearing sample does **not** count as
+a recovery step: it is recorded and increments the warning counters, but it
+resets the healthy run to zero and can never clear the latch. A tick can never
+satisfy either condition.
 
 ### What happens to a warning while latched
 
 A warning **never changes the latch**. While the latch is set, a warning
-increments `warnings_while_latched` and is otherwise ignored: the alarm stays on,
-it does not re-trigger an "alarm event", and it does not reset the healthy run
-that a pending clear is waiting on. A warning while the latch is **clear** stays
-clear (`warning_does_not_alarm`).
+increments `warnings_while_latched` and the per-category counters, and is
+otherwise ignored: the alarm stays on and it does not re-trigger an "alarm
+event". It also **does not count as a recovery step** — it resets the healthy
+run to zero, so a pending clear has to wait for a fresh run of clean samples.
+A warning while the latch is **clear** stays clear (`warning_does_not_alarm`).
 
 This keeps the two decisions separable: the detector result can change without
 touching the alarm, and the alarm cannot be dismissed by noise.
@@ -72,13 +77,16 @@ touching the alarm, and the alarm cannot be dismissed by noise.
   sample: `ts_alarm_observe()` treats a `tick` result as critical and records
   `alarm_from_tick = 1`.
 
-**What the PC can observe in that case.** Only what the authenticated channel
-carries, and TSW1 v1 carries no fault status. For the host dry run the PC sees
-nothing about the timeout unless the Secure side emits a diagnostic **outside**
-the authenticated frame (an application-side status/log channel that the owner
-has not approved yet). The one thing it *can* see on the wire is the consequence:
-sequence numbers stop advancing, because no probe completes while the stream is
-missing. *[Unresolved — see §6.]*
+**What the PC can observe in that case — the honest limitation.** Only what the
+authenticated channel carries, and TSW1 v1 carries no fault status and will not
+be changed. The PC can therefore observe **stalled sequence numbers**: no probe
+completes, so `sequence` stops advancing. But it **cannot independently
+distinguish a detector timeout from any other cause of missing messages** — an
+unplugged sensor, a halted scheduler, a dropped UART frame and a genuine
+detector timeout all look the same from outside. Any statement that the PC
+detects a timeout is false under TSW1 v1. An application-side out-of-band
+diagnostic channel would close the gap, but it is an unresolved decision that
+would still not alter the authenticated frame. *[Unresolved — see §6.]*
 
 **Rearming.** The next accepted sample sets `timeout_reported = 0` inside the
 detector, so the following gap raises a **fresh** `TIMEOUT` as a new episode and
@@ -120,13 +128,18 @@ decides, the proposal is:
    a probe's thermal response window opens, `…_end()` when it closes. Stuck-at is
    evaluated *only* while `excitation_expected` is asserted. A steady temperature
    outside a window is **never** a stuck fault.
-4. **Planned pauses are declared.** Between probes the application calls
-   `ts_fm_pause()`; ticks during a planned pause are ignored, so a 40 s gap
-   between probes does not raise a timeout. `ts_fm_resume()` re-anchors history.
-   An **unplanned** gap during active sampling is *not* paused: that is the
-   timeout case, and it must still fire.
+4. **Planned pauses are declared and enforced.** Between probes the application
+   calls `ts_fm_pause()`; ticks during a planned pause are ignored, so a 40 s gap
+   between probes does not raise a timeout. A sample that nevertheless arrives
+   while paused is **rejected by `ts_fm_on_sample()`**: it never reaches the
+   detector, does not restart monitoring, raises no stuck or timeout fault, and
+   does not advance recovery. Rejections are counted in
+   `paused_samples_rejected`. `ts_fm_resume()` re-anchors history. An
+   **unplanned** gap during active sampling is *not* paused: that is the timeout
+   case, and it must still fire.
 5. **Warnings do not alarm.** Only CRITICAL results latch; warnings are recorded
-   and counted. A warning never clears a latch.
+   and counted per category. A warning never clears a latch and never advances
+   recovery.
 
 ---
 

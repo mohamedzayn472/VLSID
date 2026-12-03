@@ -21,7 +21,7 @@ Four files are added, all proposed:
 | `firmware/fault_detection.{c,h}` | **Unchanged from PR #7.** The detector. |
 | `firmware/alarm_policy.{c,h}` | Proposed latch policy. Owns latch + counters, nothing else. |
 | `firmware/fault_monitor.{c,h}` | Proposed adapter. Owns the single `ts_fd_state`, calls the detector and the policy. |
-| `firmware/secure_app_fault_monitor_wiring.c` | Proposed call sites. Compile-checked only. |
+| `firmware/secure_app_fault_monitor_wiring.c` | Proposed call sites. Host-tested with a virtual clock and LED. Bind the Secure capture alarm callback to ts_app_capture_alarm and serialize calls in the Secure task. |
 
 ### Single owner of `ts_fd_state`
 
@@ -67,7 +67,7 @@ void ts_app_fault_monitor_on_sample(int32_t temp_mC)
     (void)ts_fm_on_sample(&s_monitor, temp_mC, ts_board_now_ms(),
                           0 /* reference_valid */, 0 /* reference_mC */,
                           &result, &latched);
-    ts_board_alarm_set(latched);
+    update_alarm_output(); /* capture demand OR detector latch */
 }
 ```
 
@@ -88,7 +88,7 @@ void ts_app_fault_monitor_tick(void)
     ts_fd_result result;
     int latched;
     (void)ts_fm_tick(&s_monitor, ts_board_now_ms(), &result, &latched);
-    ts_board_alarm_set(latched);
+    update_alarm_output(); /* capture demand OR detector latch */
 }
 ```
 
@@ -128,6 +128,15 @@ ts_app_fault_monitor_resume();  /* first sample of the next probe */
 While paused, `ts_fm_tick()` returns without consulting the detector, so a 40 s
 gap between probes produces **no timeout**. Resume clears temporal history.
 
+**A sample that arrives while paused is rejected, not processed.** The pause
+contract is enforced inside `ts_fm_on_sample()`, not merely documented. Such a
+sample never reaches `ts_fd_process()`, does not set `monitoring_started`, raises
+no stuck or timeout fault, and does not advance alarm recovery. Each rejection is
+counted in `paused_samples_rejected`. That is tested in
+`planned_pause_sample_arrival`: two deliberate deliveries during a declared pause
+are rejected and counted, and the first sample after resume is processed normally
+with timeout detection re-armed.
+
 The distinction matters and is the reason this is application state, not
 detector state: a **planned** gap must be silent, while an **unplanned** gap
 (the sensor or AFE stops delivering mid-run) must still raise `TIMEOUT`. The
@@ -163,6 +172,9 @@ thermal-signature CUSUM in `window.c` stays in place** and unchanged.
 
 - CRITICAL results latch Secure LED1: range, stuck, timeout.
 - WARNING results (rate, drift, intermittent) never latch and never clear.
+- Only a **clean** accepted sample advances recovery: a warning-bearing sample
+  is recorded but resets the healthy run, and a clear request is denied while
+  the most recent result is not clean.
 - Clear requires an explicit request **and** `clear_after_samples` consecutive
   clean accepted samples.
 - A timeout reported by a tick latches even though no sample exists; the next
@@ -179,10 +191,11 @@ question and the six unresolved decisions that need the auth teammate.
 |---|---|---|
 | Existing preflight at PR #7 | `.\thermoseal\check.ps1` | PASS (all prior checks + fault-detector unit tests) |
 | Proposed policy + wiring added to preflight | `.\thermoseal\check.ps1` | PASS |
-| Policy dry run, 4 scenarios | `host/tests/test_alarm_policy.c` | PASS, 593 observations |
+| Policy dry run, 11 scenarios | `host/tests/test_alarm_policy.c` | PASS, 664 observations, 0 failures |
 | Secure wiring compiles, host | `-Wall -Wextra -Werror` | PASS |
 | Secure wiring compiles, Cortex-M33 CMSE | `arm-none-eabi-gcc -mcpu=cortex-m33 -mcmse` | PASS |
 | New modules cross-compile, Cortex-M33 | same | PASS (`data 0`, `bss 0` per object) |
+| Strict CSV validation of all three evidence CSVs | `csv.DictReader` in the runner | PASS |
 
 Not done: no board, no flash, no ADC, no thermistor, no target timing.
 

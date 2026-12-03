@@ -36,6 +36,21 @@ static ts_fm s_monitor;
 extern uint32_t ts_board_now_ms(void);
 extern void ts_board_alarm_set(int active);
 
+/* Serialize these hooks in the Secure application task. Bind io.alarm to
+ * ts_app_capture_alarm. Capture starts fail-safe until it reports success. */
+static int s_capture_alarm = 1;
+
+static void update_alarm_output(void)
+{
+    ts_board_alarm_set(s_capture_alarm || ts_fm_latched(&s_monitor));
+}
+
+void ts_app_capture_alarm(int active)
+{
+    s_capture_alarm = active != 0;
+    update_alarm_output();
+}
+
 void ts_app_fault_monitor_init(void)
 {
     ts_fm_config cfg;
@@ -44,6 +59,7 @@ void ts_app_fault_monitor_init(void)
     /* Calibrate after the first real trace. Reference drift stays disabled by
      * passing reference_valid = 0 until an independent reference exists. */
     (void)ts_fm_init(&s_monitor, &cfg);
+    ts_app_capture_alarm(1);
 }
 
 void ts_app_fault_monitor_excitation_begin(void)
@@ -71,27 +87,24 @@ void ts_app_fault_monitor_resume(void)
 void ts_app_fault_monitor_on_sample(int32_t temp_mC)
 {
     ts_fd_result result;
-    int latched;
 
     (void)ts_fm_on_sample(&s_monitor, temp_mC, ts_board_now_ms(), 0, 0,
-                          &result, &latched);
-    ts_board_alarm_set(latched);
+                          &result, 0);
+    update_alarm_output();
 }
 
 /* Called from the periodic task whether or not a sample arrived. */
 void ts_app_fault_monitor_tick(void)
 {
     ts_fd_result result;
-    int latched;
 
-    (void)ts_fm_tick(&s_monitor, ts_board_now_ms(), &result, &latched);
-    ts_board_alarm_set(latched);
+    (void)ts_fm_tick(&s_monitor, ts_board_now_ms(), &result, 0);
+    update_alarm_output();
 }
 
-/* Operator clear (e.g. a reviewed button/serial command). */
+/* Secure local operator clear. */
 void ts_app_fault_monitor_clear(void)
 {
-    int latched;
-    (void)ts_fm_request_clear(&s_monitor, ts_board_now_ms(), &latched);
-    ts_board_alarm_set(latched);
+    (void)ts_fm_request_clear(&s_monitor, ts_board_now_ms(), 0);
+    update_alarm_output();
 }

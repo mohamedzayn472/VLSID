@@ -43,9 +43,16 @@ proposed Secure LED1 state.
 | 3 | Steady temperature | No stuck while idle (no excitation); stuck at the 15 s excitation threshold; latch held after excitation release. | `steady_temperature` |
 | 4 | Range fault and warning | Range-high latches; a rate warning while latched leaves the latch and alarm-event count intact; operator clear after a clean run; a warning while clear does not alarm. | `range_fault_and_warning` |
 | 5 | Fresh and duplicate TSW1 fixtures | `normal` and `jitter` accepted once, rejected on replay; `different_unit` accepted with `identity_mismatch`; `recovery` accepted with `drift`. Verdicts are in a separate CSV. | `tsw1_fixture_verdicts.csv` |
+| 6 | Rate warning during recovery | A warning-bearing sample is recorded, resets the recovery counter to zero, leaves the latch set, and causes a clear request to be denied. A later clean run permits the clear. | `rate_warning_during_recovery` |
+| 7 | Intermittent warning | Three distinct rate episodes inside the window raise `INTERMITTENT`, reported as a warning with no latch. Per-category status rows state RATE / DRIFT / INTERMITTENT. | `intermittent_warning` |
+| 8 | Warning while clear | Warning recorded; latch stays clear; drift reported DISABLED. | `warning_while_clear` |
+| 9 | Warning while latched | Warning recorded; latch and alarm-event count unchanged; recovery counter reset. | `warning_while_latched` |
+| 10 | Clean recovery and explicit clear | Each clean accepted sample advances the recovery counter by exactly one; the clear succeeds only at the threshold. | `clean_recovery_and_clear` |
+| 11 | Sample during a declared pause | Rejected: not processed, monitoring not started, no stuck, no timeout, no recovery advance. After resume the sample is processed and timeout detection re-arms. | `planned_pause_sample_arrival` |
 
-The full per-observation table is `alarm_policy_samples.csv` (593 rows, one per
-sample or tick). The distilled table below is what an integrator should read.
+The full per-observation table is `alarm_policy_samples.csv` (665 rows, one per
+sample or tick, strict CSV with no trailer lines). The distilled table below is
+what an integrator should read.
 
 ---
 
@@ -75,6 +82,31 @@ range_fault_and_warning,25525,recovery_ramp_in_range,0x00,0,28900,-4000,0,1,1,1,
 range_fault_and_warning,26750,rate_warning_while_latched,0x04,1,35000,19157,0,1,1,1,warning_leaves_latch_intact,PASS
 range_fault_and_warning,28000,operator_clear,0x00,0,25000,0,0,1,1,0,alarm_cleared,PASS
 range_fault_and_warning,28250,rate_warning_while_clear,0x04,1,40000,60000,0,1,1,0,warning_does_not_alarm,PASS
+rate_warning_during_recovery,250,range_high,0x06,2,120000,380000,0,1,1,1,critical_latch,PASS
+rate_warning_during_recovery,5000,in_range_clean,0x00,0,100000,-4210,0,1,1,1,in_range_no_critical,PASS
+rate_warning_during_recovery,5500,clean_run,0x00,0,100000,0,0,1,1,1,recovery_advanced,PASS
+rate_warning_during_recovery,5750,denied_clear,0x04,1,90000,-40000,0,1,1,1,clear_denied_latch_held,PASS
+rate_warning_during_recovery,6500,clean_sequence,0x00,0,90000,0,0,1,1,1,recovery_ready,PASS
+rate_warning_during_recovery,6500,operator_clear,0x00,0,90000,0,0,1,1,0,alarm_cleared_after_clean_run,PASS
+intermittent_warning,1250,rate_edge_3_intermittent,0x44,1,31000,16000,0,1,1,0,intermittent_detected_warning_no_latch,PASS
+intermittent_warning,1250,warning_categories,0x44,1,31000,16000,0,1,1,0,rate_and_intermittent_detected_drift_disabled,PASS
+intermittent_warning,1250,rate_status,0x44,1,31000,16000,0,1,1,0,RATE=DETECTED,PASS
+intermittent_warning,1250,drift_status,0x44,1,31000,16000,0,1,1,0,DRIFT=DISABLED,PASS
+intermittent_warning,1250,intermittent_status,0x44,1,31000,16000,0,1,1,0,INTERMITTENT=DETECTED,PASS
+warning_while_clear,250,drift_disabled,0x04,1,40000,60000,0,1,1,0,drift_disabled_by_default,PASS
+warning_while_latched,250,range_high,0x06,2,130000,420000,0,1,1,1,critical_latch,PASS
+warning_while_latched,5000,rate_warning_while_latched,0x04,1,25000,-22105,0,1,1,1,warning_leaves_latch_intact,PASS
+clean_recovery_and_clear,250,range_high,0x06,2,130000,420000,0,1,1,1,critical_latch,PASS
+clean_recovery_and_clear,8000,in_range,0x00,0,100000,-3870,0,1,1,1,no_critical_no_warning,PASS
+clean_recovery_and_clear,8250,clean_sample,0x00,0,100000,0,0,1,1,1,recovery_counter_advanced,PASS
+clean_recovery_and_clear,8500,clean_sample,0x00,0,100000,0,0,1,1,1,recovery_counter_advanced,PASS
+clean_recovery_and_clear,9000,recovery_count,0x00,0,100000,0,0,1,1,1,recovery_threshold_met,PASS
+clean_recovery_and_clear,9000,operator_clear,0x00,0,100000,0,0,1,1,0,alarm_cleared,PASS
+planned_pause_sample_arrival,250,sample_during_pause,0x00,0,25000,0,0,0,1,0,rejected_not_processed_not_monitoring,PASS
+planned_pause_sample_arrival,500,second_sample_during_pause,0x00,0,30000,0,0,0,1,0,rejected_and_counted,PASS
+planned_pause_sample_arrival,10250,sample_after_resume,0x00,0,25000,0,0,1,1,0,processed_after_resume,PASS
+planned_pause_sample_arrival,12000,pre_timeout,0x00,0,0,0,0,0,1,0,no_timeout_yet,PASS
+planned_pause_sample_arrival,12250,post_resume_timeout,0x10,2,25000,0,0,0,1,1,timeout_rearmed_after_resume,PASS
 ```
 
 Reading notes:
@@ -86,6 +118,13 @@ Reading notes:
   default 5 °C/s limit, so recovery produces no rate warning.
 - The `0x04` rows show a warning both while latched (latch stays 1) and while
   clear (latch stays 0).
+- `0x44` on the intermittent rows is `RATE | INTERMITTENT`; the latch stays 0,
+  so two warning categories together still do not alarm.
+- `rate_warning_during_recovery` shows the corrected rule: the `0x04` sample at
+  5750 ms is recorded, resets `healthy_run` to 0, and the `denied_clear` row at
+  the same timestamp keeps the latch at 1.
+- `planned_pause_sample_arrival` rows carry `sample_received=0` and
+  `fault_flags=0x00`: a sample delivered while paused never reaches the detector.
 
 ### 3.2 TSW1 freshness verdicts (`tsw1_fixture_verdicts.csv`)
 
@@ -105,7 +144,9 @@ in this dry run.
 ### 3.3 Summary (`alarm_policy_summary.json`)
 
 `alarm_policy_result: PASS`, `tsw1_verifier_result: PASS`,
-`alarm_policy_rows: 593`, `alarm_policy_key_events: 21`.
+`alarm_policy_rows: 665`, `alarm_policy_key_events: 45`, `alarm_policy_failures: 0`,
+`warning_categories: {rate: DETECTED, drift: DISABLED, intermittent: DETECTED}`,
+`pause_arrival_test: PASS`, `working_tree_dirty: true`.
 
 ---
 
