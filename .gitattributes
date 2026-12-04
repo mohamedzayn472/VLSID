@@ -1,0 +1,4 @@
+thermoseal/evidence/synthetic/handoff-rehearsal/** -text
+auth_handoff/synthetic_test_artifacts/** -text
+verifier_compatibility_handoff/03_csv_and_profile_V/** -text
+vlsid_contest_auth_handoff_output/05_profile_documentation/*.csv -text

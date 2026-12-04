@@ -1,0 +1,58 @@
+{
+  "test_data": true,
+  "origin": "synthetic",
+  "sensor_id": "SYN-NTC-01",
+  "profile_version": 1,
+  "mode": "multi_sensor_identity",
+  "feature_order": [
+    "baseline_ohm",
+    "gain_ohm_per_mw",
+    "tau_s"
+  ],
+  "units": [
+    "ohm",
+    "ohm_per_mw",
+    "s"
+  ],
+  "spread_floors": [
+    15.0,
+    25.0,
+    0.35
+  ],
+  "enrollment_window_count": 4,
+  "enrollment_run_ids": [
+    "SYN-NTC-01-E1",
+    "SYN-NTC-01-E2",
+    "SYN-NTC-01-E3",
+    "SYN-NTC-01-E4"
+  ],
+  "ts_enrollment": {
+    "center": [
+      9858.092,
+      323.28425,
+      2.962
+    ],
+    "spread": [
+      15.0,
+      25.0,
+      0.35
+    ],
+    "distance_limit": 3.5,
+    "allowance": 0.5,
+    "alarm_limit": 3.0
+  },
+  "c_struct_initializer": "static const ts_enrollment TS_ENROLL_SYN_NTC_01 = {\n    .center = {9858.092000, 323.284250, 2.962000},\n    .spread = {15.000000, 25.000000, 0.350000},\n    .distance_limit = 3.500000,\n    .allowance = 0.500000,\n    .alarm_limit = 3.000000\n};",
+  "identity_eval_summary": {
+    "room_synthetic": {
+      "genuine": 2,
+      "impostor": 2,
+      "false_accept": 0,
+      "false_reject": 0,
+      "invalid_windows": 0,
+      "far": 0.0,
+      "frr": 0.0,
+      "eer_interpolated": 0.0
+    }
+  },
+  "source_csv_sha256": "d08afcc34452e23e4b19d26033206a3c99aa8cd92e6d85866dba2b0cd6eab3a3"
+}

@@ -1,0 +1,9 @@
+origin,run_id,session,split,sensor,condition,quality,baseline_ohm,gain_ohm_per_mw,tau_s
+synthetic,SYN-NTC-01-E1,syn-enroll-S1,enroll,SYN-NTC-01,room_synthetic,valid,9862.116,353.294,2.828
+synthetic,SYN-NTC-01-E2,syn-enroll-S1,enroll,SYN-NTC-01,room_synthetic,valid,9857.771,311.639,3.364
+synthetic,SYN-NTC-01-E3,syn-enroll-S2,enroll,SYN-NTC-01,room_synthetic,valid,9854.373,306.501,2.828
+synthetic,SYN-NTC-01-E4,syn-enroll-S2,enroll,SYN-NTC-01,room_synthetic,valid,9858.108,321.703,2.828
+synthetic,SYN-NTC-02-E1,syn-enroll-S1,enroll,SYN-NTC-02,room_synthetic,valid,10149.080,377.961,4.000
+synthetic,SYN-NTC-02-E2,syn-enroll-S2,enroll,SYN-NTC-02,room_synthetic,valid,10147.889,369.091,4.757
+synthetic,SYN-TEST-MATCH,syn-test-S3,test,SYN-NTC-01,room_synthetic,valid,9857.972,315.661,2.828
+synthetic,SYN-TEST-MISMATCH,syn-test-S3,test,SYN-NTC-02,room_synthetic,valid,10150.983,385.035,4.000

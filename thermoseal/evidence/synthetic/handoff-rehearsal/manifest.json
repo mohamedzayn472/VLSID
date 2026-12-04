@@ -1,0 +1,19 @@
+{
+  "test_data": true,
+  "origin": "synthetic",
+  "note": "SYNTHETIC TEST DATA ONLY for laptop authentication and enrollment handoff rehearsal.",
+  "sha256": {
+    "TEST_DATA_README.txt": "a309ffbbf815d3f676fb12684ff36696e5b0e179cfc0a7f96cefae41c2f7fbab",
+    "synthetic_capture_windows.csv": "d08afcc34452e23e4b19d26033206a3c99aa8cd92e6d85866dba2b0cd6eab3a3",
+    "synthetic_enrollment_profile.json": "bf67d1da0c34e3e2283405da675404c89956a73cb5593fdbb494458904c0e89d",
+    "synthetic_fresh_unenrolled.bin": "3028ec6cc319bde259177458bc93deda565962d0562f0e70c2e6881a7ba7b25c",
+    "synthetic_fresh_unenrolled_uart.bin": "ddd1b6263a5a384547865dfb8713f7096a1264a7f571baff0f724aad008fa6b1",
+    "synthetic_identity_features.csv": "ed4f2abebed845a0bb2aba4e34493190243bd07c1ee8c9849fc7b8597bde12a2",
+    "synthetic_matching_window.bin": "baa5eeb992ce4e9dd9e841c5ef80911e9a55f4c638ab0025ea7807c3b722bc77",
+    "synthetic_matching_window.csv": "d5671e188f88fbc7157bd238ae756199908bcd0ad34b56a72e0bfd292512e28a",
+    "synthetic_mismatch_window.bin": "3c752491bbc60adeda29722aaae5e8f932ae010be51c635cba2c8aa3c4109620",
+    "synthetic_mismatch_window.csv": "adb9408f1da1327aa4854049fd60aa3cd17de4db2e229a761b952a5ba0f29fff",
+    "synthetic_test_bench_key.bin": "89c7460452eddff119fea0419e785c74de2ffb139dbe74323aca4a01e198a5dc",
+    "synthetic_ts_flagged_unenrolled.bin": "8e44b99a3ddb0adecebcdd91e6997742b2b17540064f93fbc733486b11b67389"
+  }
+}
