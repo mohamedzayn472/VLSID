@@ -1,5 +1,7 @@
 # ThermoSeal execution plan
 
+**7 December handoff.** The original design, four-role addendum and earlier dates below are historical planning records. Use the [7 December tracker](thermoseal/docs/MASTER_PROGRESS_TRACKER.md) for the three-person schedule, bench gates and submission exits.
+
 **Schedule update · 3 December 2026.** The kit is in hand. The analog components are expected 7 December. The dated November plan below records the original sequence. Use the [live tracker](README.md) for current dates. Sunday 6 December is the software and bench-preparation handoff. The physical pilot follows receipt, loopback and fixed-resistor checks.
 
 **VLSID 2027 Design Contest · Platform 2 · Team planning draft · 30 November 2026**

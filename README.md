@@ -2,38 +2,28 @@
 
 ThermoSeal uses the **Renesas BGK-RA6E2** to study whether a thermistor’s response to a controlled heating pulse can identify the bead and reveal faults. Secure firmware is intended to drive and sample the NTC, seal each measurement window, and control the alarm. The PC checks the record’s authenticity and freshness. The physical identity claim depends on repeatable measurements from real beads. A TMP117, if used, supplies reference temperature only.
 
-## Team tracker · 3 December 2026
+## Project dashboard · 7 December 2026
 
-**The board is in hand.** The team has a working TrustZone development build, archived board-only checkpoints, and two passing laptop handoffs. The remaining analog components are expected **Monday, 7 December**. **Sunday, 6 December** is the deadline for software, fixture plans and evidence handoffs. The first physical enrollment and pilot follow delivery and bring-up. [Live tracker](https://github.com/mohamedzayn472/VLSID/issues/1) · [Review and checksums](thermoseal/docs/project_review_2026-12-03.md)
+**Next bench gate:** confirm the parts and measure the fixed-resistor baseline. The board is in hand. A physical NTC identity result, a live signed window and an integrated alarm demonstration are still open.
 
-| Workstream | Completed and verified | Next acceptance check |
-| --- | --- | --- |
-| Portable firmware and PC verification | Two clean host preflights produced the frozen TSW1 digest. All five receiver, verifier and pilot tests passed. | V records the reviewed commit and prepares capture of a real signed window over SCI0. [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
-| Board firmware | Flat, Secure and Non-secure ELF/map pairs are present. Saved board captures cover repeated gateway calls, selected memory protections, Flash retention and a controlled software reset. | F publishes the reproducible project inputs and clean build logs, resolves the Secure stack and Flash layout, then links the application. D documents the matched flat/TrustZone comparison. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) · [#5](https://github.com/mohamedzayn472/VLSID/issues/5) |
-| Authentication teammate | The packaged C tests and C-to-Python challenge handoff passed on the host, including simulated interruptions to persistent state. | Submit the tested source under [authentication handoff #8](https://github.com/mohamedzayn472/VLSID/issues/8). With V, document enrollment from clean windows and rehearse first boot with no profile. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) · [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
-| Fault detection and alarm | Portable detector, warning recovery and combined Secure LED1 demand pass on the host. The rehearsal covers 665 observations and five fresh/duplicate fixture pairs. [Evidence](thermoseal/evidence/synthetic_fault_detection/alarm_policy_run/) | F reviews local clear and the single LED1 writer before target integration and bench calibration. [Alarm handoff #9](https://github.com/mohamedzayn472/VLSID/issues/9) |
-| Analog fixture and sensor study | Kit pin routing is documented. H has a component register and bench checklist. | H confirms delivered parts, identities and lots, records the fixed-resistor baseline, then runs the labeled NTC pilot with F and V. [#3](https://github.com/mohamedzayn472/VLSID/issues/3) |
-| Evidence and submission | Claims and run registers, isolation comparison plan, report outline and video shot list exist. | D links each result to a build, run and checksum, confirms the remaining organizer instructions, and prepares the demo record. [#5](https://github.com/mohamedzayn472/VLSID/issues/5) |
+| Workstream | Evidence so far | Who acts next |
+|---|---|---|
+| Secure integration | Board-only gateway, selected protection and retention observations. Mohamed reports a clean local recovery build. Integrated authorization remains open. | Mohamed Zayn Ismail reviews storage, recovery and sole LED1 ownership. |
+| Hardware | Pin routing and worksheet available. Receipt and actual NTC lot pending. | Rohan Kishore P records parts, loopback, loading, settling and fixed-resistor readings before the bead pilot. |
+| Measurement authentication | Eleven C tests and C-to-Python handoff passed on host. Target power-loss replay remains unverified. | Authentication teammate publishes reproducible source and reviews durable freshness with Mohamed. |
+| Verification and alarms | Five host verification tests passed. Synthetic pilot counted 60 attempts including one dropout. Alarm run recorded 665 observations and zero failures. | Authentication teammate prepares unenrolled capture and held-out enrollment. Mohamed approves the output policy before bench testing. |
+| Release | Report outline, claims register and video plan available. Report, continuous demo and receipt pending. | Each operator records evidence. Mohamed coordinates review on 10 Dec and upload target on 20 Dec. |
 
-### Who owns the Sunday handoff
+**Signal path.** Controlled DAC excitation → NTC divider → ADC window → Secure processing and HMAC → Non-Secure SCI0 transport → PC freshness and profile checks. The Secure alarm combines capture and detector demand. The first physical capture starts unenrolled.
 
-| Owner | Branch | Due 6 December |
-| --- | --- | --- |
-| F · Mohamed Zayn Ismail | [role/f-firmware](https://github.com/mohamedzayn472/VLSID/tree/role/f-firmware) | Reproducible build handoff, memory budget and integration order for authentication, detection and UART. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) |
-| H · Rohan Kishore P | [role/h-hardware](https://github.com/mohamedzayn472/VLSID/tree/role/h-hardware) | Parts status, sourced socket diagram and blank bench worksheet. Record quantities and measurements on receipt. [#3](https://github.com/mohamedzayn472/VLSID/issues/3) |
-| V · Shathish K | [role/v-verification](https://github.com/mohamedzayn472/VLSID/tree/role/v-verification) | Host verification record, enrollment worksheet, pilot rehearsal and fresh/duplicate verdicts. [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
-| D · Aswin Annamalai M | [role/d-evidence](https://github.com/mohamedzayn472/VLSID/tree/role/d-evidence) | Trace claims to evidence, prepare Monday’s run sheet and record outstanding organizer decisions. [#5](https://github.com/mohamedzayn472/VLSID/issues/5) |
+The original four-role tickets remain the historical assignment record. The current team shares reporting across three operators. The organizer announced 21 December as the extended final date. The submission cutoff zone remains open. [Dated audit and sources](thermoseal/docs/project_review_2026-12-07.md) · [Milestones, owners and calendar](thermoseal/docs/MASTER_PROGRESS_TRACKER.md) · [Issue tracker](https://github.com/mohamedzayn472/VLSID/issues/1)
 
-### Bench and submission milestones
+### Antigravity review checklist
 
-1. **7 December, subject to delivery.** F and H check the loopback and fixed resistor before recording a labeled NTC. Start unenrolled. V prepares the first real profile from accepted enrollment windows. F loads it and V evaluates later held-out windows.
-2. **Physical pilot.** Attempt at least 20 cycles on each of at least three labeled beads, including reseating and both sockets. Record every attempt, including poor fits and dropouts. V compares within-bead variation with between-bead separation before the team decides whether to proceed.
-3. **10 December, internal demo target.** Capture one live thermal window, verify it on the PC, reject its duplicate, and record the Secure LED1 response to a controlled sensor fault. D saves an uncut take with the run ID.
-4. **After the minimum demo.** Complete the physical controls, drift comparison and eight-bead, two-lot study at two temperatures as materials and time allow. Record attempted denominators and deferred comparisons. The working upload target is **20 December**, ahead of the team’s recorded **21 December, 11:59 PM** deadline. D is tracking the time zone, early START upload requirement and report template.
-
-### Antigravity verification
-
-Review the exact commit in the owner’s ticket. Reproduce host checks with fresh outputs, compare the hashes, and trace board observations to the matching artifact. Record **PASS**, **FAIL** or **BLOCKED** for each criterion, together with the evidence type, owner and next action. Record the first sensor profile, live UART, integrated alarm and thermal performance under their own physical run IDs. [Review commands and acceptance criteria](thermoseal/docs/project_review_2026-12-03.md) · [Verdict table](https://github.com/mohamedzayn472/VLSID/issues/1)
+- Pin the commit and trace each verdict to its run, build or owner-reported checkpoint.
+- Check host and synthetic results against their published logs and manifests. Record target observations separately.
+- For physical trials, require board and bead ID, lot, socket, reseat, enrollment split, raw capture, digest and attempted denominator including failures.
+- Record missing evidence and the next owner in the relevant issue. [Board worksheet](thermoseal/docs/board_session_handoff.md) · [Historical audit](thermoseal/docs/project_review_2026-12-03.md)
 
 ## Daily 10-Minute Handoff Template
 

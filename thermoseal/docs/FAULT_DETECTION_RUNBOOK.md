@@ -1,5 +1,7 @@
 # Fault Detection Runbook
 
+**7 December handoff.** Use the published alarm rehearsal for software evidence. Rohan records physical drift and dropout conditions after the electrical baseline. Mohamed owns output policy and integration. Preserve recovery observations and all failed attempts. [Status and dependencies](MASTER_PROGRESS_TRACKER.md)
+
 ## 0. Evidence status in this environment
 
 This revision was prepared on a Windows host that had:

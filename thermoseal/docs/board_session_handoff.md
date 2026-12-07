@@ -1,5 +1,7 @@
 # Board and sensor bench handoff
 
+**7 December handoff.** Rohan records receipt, lot and electrical readings. Mohamed identifies the build and board. The authentication teammate preserves signed frames, restart verdicts and enrollment splits. Each operator records their own evidence. The table below retains the earlier handoff labels. [Status and dependencies](MASTER_PROGRESS_TRACKER.md)
+
 The board is already with Mohamed Zayn Ismail (F). Board-only development can continue. The remaining analog components are expected Monday, 7 December. Sunday, 6 December is the pre-hardware handoff. Use the [README tracker](../../README.md) for current dates and the [December 3 review](project_review_2026-12-03.md) for recorded board checkpoints.
 
 | Step | Owner | Handoff |
