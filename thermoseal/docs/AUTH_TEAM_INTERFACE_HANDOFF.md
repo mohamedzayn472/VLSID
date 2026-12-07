@@ -1,5 +1,7 @@
 # ThermoSeal Fault Detector ↔ Authentication Interface Proposal
 
+**7 December handoff.** The authentication teammate owns the reproducible source and host procedure. The published review covers measurement HMAC and simulated freshness. Give Mohamed record geometry, durable success semantics, interruption behavior and provisioning assumptions for review. Recovery-token authorization and exact Flash allocation remain open. [Status and dependencies](MASTER_PROGRESS_TRACKER.md)
+
 **Status: PROPOSED — NOT APPROVED — NOT A CONTRACT.**
 This document is a proposal for review by the authentication teammate and the
 project owner. It is **not** an agreed interface, and no part of it is

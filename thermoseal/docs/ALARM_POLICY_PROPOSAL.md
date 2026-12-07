@@ -1,5 +1,7 @@
 # Proposed Fault-Detector Alarm Policy
 
+**7 December handoff.** The host rehearsal supports this proposal. Mohamed’s approval of local clear and the sole Secure LED1 writer remains open. Record the decision before target integration. [Status and dependencies](MASTER_PROGRESS_TRACKER.md)
+
 **Status: PROPOSED — NEEDS APPROVAL — NOT WIRED INTO FIRMWARE.**
 **Owner for approval:** the authentication teammate and the project owner.
 **Date:** 2026-12-02 · **Scope:** host/synthetic evidence only.

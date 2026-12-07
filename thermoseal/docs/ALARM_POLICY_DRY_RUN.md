@@ -1,5 +1,7 @@
 # Host Dry Run — Proposed Alarm Policy
 
+**7 December handoff.** This is synthetic evidence. Mohamed reviews the policy. H and the authentication teammate support a later physical run with calibrated thresholds, capture flags, latch state, LED observation and PC verdict. [Status and dependencies](MASTER_PROGRESS_TRACKER.md)
+
 **Evidence label: host/synthetic.** Synthetic temperatures and a synthetic
 monotonic millisecond clock. No ADC, no AFE, no thermistor, no board.
 

@@ -1,5 +1,7 @@
 # Firmware Integration Handoff — Fault Detector + Alarm Policy
 
+**7 December handoff.** The portable handoff was recovered in PR #12. Mohamed owns the next decision on sole LED1 ownership. Bench acceptance needs both source demands and the observed LED transition on the same run. [Status and dependencies](MASTER_PROGRESS_TRACKER.md)
+
 **Status:** proposed, host-tested. **Not** flashed, **not** wired into
 `capture.c`/`gateway.c`, **not** approved by the authentication owner.
 **Revision:** PR #7 head `a26cff2` plus the handoff commit on

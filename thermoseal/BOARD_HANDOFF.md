@@ -1,5 +1,7 @@
 # Board integration handoff
 
+**7 December handoff.** Rohan records delivery, schematic references and the electrical baseline. Mohamed controls board integration. Acceptance requires measured loopback, settling and a fixed resistor before bead trials. [Status and dependencies](docs/MASTER_PROGRESS_TRACKER.md)
+
 The board is in hand. The portable C core has passed host checks, and a paired RA6E2 development build exists. Integrating physical acquisition, target provisioning, signed UART output and the combined alarm remains open. The [December review](docs/project_review_2026-12-03.md) identifies the current build, stack and storage constraints.
 
 ## Build-only work for the BGK-RA6E2
