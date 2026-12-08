@@ -1,0 +1,17 @@
+reference/VLSID/thermoseal/evidence/synthetic/preflight-20261130/normal.bin: OK
+PASS: test_authentication
+PASS: test_challenge_expiry
+PASS: test_challenge_handoff (8/8 checks, random_challenge_calls=0)
+PASS: test_epoch_persistence (consecutive restarts, power-cut, corruption, rollback, and double-corrupt verified)
+Case 1 (present + valid): OK: normal.bin fixture verified (456 bytes, SHA-256 ecf8958b...).
+Case 2 (missing): FAIL: Required normal.bin fixture is missing. Digest validation cannot be performed.
+Case 3 (incorrect digest): FAIL: normal.bin fixture SHA-256 digest mismatch.
+Case 4 (unreadable/directory): FAIL: Required normal.bin fixture could not be read. Digest validation cannot be performed.
+PASS: test_fixture_validation (4/4 cases verified)
+PASS: test_flash_overlap (10/10 overlap, range, overflow, and alignment cases verified)
+PASS: test_freshness_flash (sizeof=152, serialized=148, slot=256, 41 power-cut points verified)
+PASS: test_key_management
+PASS: test_payload_integrity
+PASS: test_replay_protection
+PASS: test_state_machine
+PASS: test_challenge_handoff_e2e (C Secure capture -> canonical Python TSW1Verifier, challenge=2224786338)
