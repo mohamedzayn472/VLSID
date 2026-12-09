@@ -2,11 +2,11 @@
 
 Working report for the accepted VLSID 2027 implementation. Transfer the sections below into the committee’s template when it arrives. Use the registered author order and actual contributions.
 
-**3 December 2026.** Host checks pass. A paired TrustZone development build and selected board-only checks are documented in the [project review](../docs/project_review_2026-12-03.md). The remaining analog components are expected 7 December.
+**9 December 2026.** The portable measurement pipeline has host evidence. The latest Role F board checkpoint is F08.10H.2 Gate 5, and Gate 6 recovery closeout is pending. See the [current project checkpoint](../docs/PROJECT_STATUS.md) and the [earlier baseline review](../docs/project_review_2026-12-03.md).
 
 ## Summary
 
-The current results establish the portable measurement and verification pipeline and selected board foundations. Sensor enrollment, separation, physical drift performance and the integrated LED1 demonstration await the instrumented bench.
+The current results establish the portable measurement and verification pipeline on host and demonstrate selected TrustZone, recovery and logging paths on the board. Sensor enrollment, separation, physical drift performance and the integrated LED1 demonstration await the instrumented bench.
 
 ## System and implementation
 
@@ -22,7 +22,9 @@ The current results establish the portable measurement and verification pipeline
 
 ## Evaluation
 
-The numerical results below come from synthetic or host tests. The [board evidence index](../docs/evidence_index_2026-12-03.csv) catalogs the separately archived board checkpoints.
+The thermal identity and drift results below are synthetic or host-only. The [current board checkpoint and evidence index](../docs/PROJECT_STATUS.md) and the [earlier board evidence index](../docs/evidence_index_2026-12-03.csv) catalog separate target runs.
+
+**Board-only results:** The 7F and 10F prototypes each executed one authorized recovery test callback and rejected replay. H.2 Gates 4–5 confirmed selected isolation, one event-3 append and duplicate suppression. The Secure stack watermark was 692 of 1,536 B on the duplicate path only; event 3 was left RESERVED, so H.2 Gate 6 is not complete. Simulated storage interruptions and the debugger-assisted prototype callback do not establish production recovery or physical brownout tolerance.
 
 | Claim | Test conditions | Raw run IDs | Measured result and denominator | Uncertainty or limitation |
 | --- | --- | --- | --- | --- |
