@@ -24,3 +24,15 @@ __pycache__/
 
 # Renesas e2 studio workspace metadata
 .metadata/
+
+# Local-only firmware workspace, rollback backups, and extracted review scratch
+/workspace/
+/backup/
+/.phase3-review-*/
+
+# Regenerable local test and editor state
+.pytest_cache/
+.mypy_cache/
+.venv/
+*.swp
+*.swo
