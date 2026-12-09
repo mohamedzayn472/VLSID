@@ -8,6 +8,8 @@ ThermoSeal uses the **Renesas BGK-RA6E2** to study whether a thermistor’s resp
 
 **Resume the demo and E2 work:** [bench inventory, filming sequence and host-only implementation handoff](thermoseal/docs/DEMO_AND_E2_RESUME.md). Ten thermistors are team-reported in hand; lot provenance, the first signed capture, and the integrated LED1 demo remain open.
 
+**Prepare both deliverables:** [submission coverage plan](thermoseal/docs/SUBMISSION_COVERAGE.md) maps proposal claims to video evidence, report sections and pending tests.
+
 | Workstream | Completed and verified | Next acceptance check |
 | --- | --- | --- |
 | Board firmware and recovery (F) | 7F recovery acceptance, Item 6 isolated build reproduction, 10F logger board acceptance, 10G host robustness, 10H audit and H.2 Gates 1–5. Gate 5 demonstrated duplicate suppression and measured 692 B on the duplicate startup path (844 B remaining of 1,536 B). | Gate 6 with the same reserved event, other path-specific stack measurements, live workspace synchronization, and reviewed build handoff. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) |
