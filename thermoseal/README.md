@@ -2,6 +2,8 @@
 
 The code here lets the firmware and analysis teams agree on a measurement record, process it on a PC and verify it before the first lab session. The hardware target is the BGK-RA6E2 from the QuickConnect Beginner’s Kit V2.0, with MCU R7FA6E2BB3CFM. The C capture service is ready for a BGK board adapter. Its hardware callbacks, per-device key provider and paired FSP projects are still open. All included test data are synthetic.
 
+For the qualified board build, recovery test results and H-017 bench handoff, see [Role F firmware qualification](docs/role_f_qualification.md).
+
 ## Run from the VLSID folder
 
 ```powershell
