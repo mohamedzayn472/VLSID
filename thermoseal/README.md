@@ -2,6 +2,8 @@
 
 The firmware and analysis teams use these tools to process and verify a measurement record on a PC. The target is the BGK-RA6E2 (R7FA6E2BB3CFM). A paired FSP development build exists. The acquisition callbacks, device-key provider and signed UART path still require product integration. The bundled fixtures are synthetic. [Current build and evidence review](docs/project_review_2026-12-03.md)
 
+For the qualified board build, recovery test results and H-017 bench handoff, see [Role F firmware qualification](docs/role_f_qualification.md).
+
 ## Run from the VLSID folder
 
 ```powershell
