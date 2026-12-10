@@ -22,7 +22,7 @@ Evidence labels: **board-measured**, **offline with board-recorded inputs**, **h
 | E1: fixed-resistor control | Brief fixed-control trace/row with the measured count, if run. | Distinguish bench sanity check from the physical E1 series. Report measured resistor, actual accepts/attempts, and dependence. Synthetic control evidence exists; physical series not established. |
 | E2: recorded-response control | If run, show the A+A / B+B / B+A comparison with a prominent **offline, board-recorded input** label. A physical fixture result gets a different label and a different count. | Offline runner is planned, not implemented or run. Separate invalid-input rejections from valid-range fit or identity decisions. Preserve genuine controls and source IDs. Physical E2 is not satisfied by offline tests or packet replay. Do not turn the proposal’s target of 0 accepts in ≥500 attempts into a result. |
 | E3 / E4: response latency / model comparison | Include a measured timing summary only if available; otherwise one short limitations card. | E3 requires independently measured delay and a response to current excitation; offline shifts address sensitivity only. Physical E3 not run in the checkpoint; E4 optional. |
-| Role F: recovery and persistent fault logging | Archived Gate 4/5 before/after logger result and, if space, one earlier authorized-recovery result. Keep it out of the live sensor take. | Cite actual run IDs. Event 3 appended once, duplicate startup returned ALREADY_PRESENT, and ten checked regions matched. Earlier prototype recovery passed for events 1 and 2. Event 3 remains RESERVED at the archived checkpoint; no Gate 6 pass, production recovery, brownout result, or worst-case stack claim. |
+| Role F: recovery and persistent fault logging | Show the archived H.3 append, duplicate denial and one recovery callback as a board qualification result. | Cite the [H.3 evidence](role_f_qualification.md). Event 4 was consumed once. Observed R1 stack depth was 852 B. Production recovery and physical brownout qualification remain open. |
 
 ## Cut order and shot checklist
 
@@ -49,6 +49,6 @@ For each new result save: **run ID, date/time zone, operator, source/condition, 
 ## Owners and release checks
 
 - **H:** verify parts, physical fixture, instruments, calibration and raw captures.
-- **F:** approve/operate target tests and lock the filmed build. Gate 6 is separate and owner-gated.
+- **F:** approve/operate target tests and lock the filmed build. Use the archived H.3 recovery evidence and identify the build used for any later acquisition take.
 - **V:** verify raw records and freshness, keep independent enrollment/evaluation folds, generate result tables.
 - **D:** reconcile video and report claims, review both exports and verify the actual START requirements and receipt. The team-recorded acceptance deadline is **21 December 2026 at 23:59, time zone not confirmed**. [Public schedule](https://vlsid.org/call-for-design-contest/) differs; confirm the applicable slot, template, video limits and file/link requirements in the [clarification record](chairs_clarification_email.md) before submitting.

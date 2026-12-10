@@ -2,9 +2,9 @@
 
 ThermoSeal uses the **Renesas BGK-RA6E2** to study whether a thermistor’s response to a controlled heating pulse can identify the bead and reveal faults. Secure firmware is intended to drive and sample the NTC, seal each measurement window, and control the alarm. The PC checks the record’s authenticity and freshness. The physical identity claim depends on repeatable measurements from real beads. A TMP117, if used, supplies reference temperature only.
 
-## Team tracker · 9 December 2026
+## Team tracker · 10 December 2026
 
-**Start here: [current checkpoint and resume guide](thermoseal/docs/PROJECT_STATUS.md).** Role F completed **F08.10H.2 Gates 1–5** on BGK-RA6E2. The last recorded target was running Non-Secure on the `deploy-1536` validation candidate with **event 3 still RESERVED**. Gate 6 recovery closeout is next and requires separate owner approval. Live-workspace integration and the physical sensor demo are not marked complete. [Issue tracker](https://github.com/mohamedzayn472/VLSID/issues/1) · [Earlier evidence review](thermoseal/docs/project_review_2026-12-03.md)
+**Start here: [current checkpoint and resume guide](thermoseal/docs/PROJECT_STATUS.md).** H.2 Gate 6 closed event 3. H.3 passed on `deploy-1536`: event 4 was logged once, its recovery callback ran once, replay was denied and the stack evaluator passed. The board was released after debugger close. The next physical dataset is the [H-017 scope control](thermoseal/docs/H017_BENCH.md). [Issue tracker](https://github.com/mohamedzayn472/VLSID/issues/1) · [Earlier evidence review](thermoseal/docs/project_review_2026-12-03.md)
 
 **Resume the demo and E2 work:** [bench inventory, filming sequence and host-only implementation handoff](thermoseal/docs/DEMO_AND_E2_RESUME.md). Ten thermistors are team-reported in hand; lot provenance, the first signed capture, and the integrated LED1 demo remain open.
 
@@ -12,11 +12,11 @@ ThermoSeal uses the **Renesas BGK-RA6E2** to study whether a thermistor’s resp
 
 | Workstream | Completed and verified | Next acceptance check |
 | --- | --- | --- |
-| Board firmware and recovery (F) | 7F recovery acceptance, Item 6 isolated build reproduction, 10F logger board acceptance, 10G host robustness, 10H audit and H.2 Gates 1–5. Gate 5 demonstrated duplicate suppression and measured 692 B on the duplicate startup path (844 B remaining of 1,536 B). | Gate 6 with the same reserved event, other path-specific stack measurements, live workspace synchronization, and reviewed build handoff. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) |
+| Board firmware and recovery (F) | H.2 and H.3 passed. Maximum observed Secure stack depth across the measured paths was 852/1,536 B during recovery. | Resolve Issue #8 storage allocation and UART routing, integrate acquisition in isolation, then repeat board qualification. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) |
 | Portable firmware and PC verification (V) | Two clean host preflights produced the frozen TSW1 digest; all five receiver, verifier and pilot tests passed. | Capture a real signed SCI0 window, verify freshness/replay, then perform enrollment and the held-out pilot. [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
 | Measurement authentication | The recovered tested source and host logs are published for review in [PR #15](https://github.com/mohamedzayn472/VLSID/pull/15); [PR #14](https://github.com/mohamedzayn472/VLSID/pull/14) is the docs companion. | Review verifier/enrollment integration and non-overlapping target storage. Source publication is not a target integration result. [#8](https://github.com/mohamedzayn472/VLSID/issues/8) |
 | Fault detection and alarm | Portable detector/alarm-clear host rehearsal recorded 665 synthetic observations. | Reconcile the detector revision and prove the combined Secure LED1 policy on the actual fixture. [#9](https://github.com/mohamedzayn472/VLSID/issues/9) |
-| Analog fixture and sensor study (H) | Kit routing, component register and bench checklist are documented. Recent Role F evidence does not establish component delivery or analog bring-up. | Confirm parts and lots; record loopback and fixed-resistor controls, then run the labeled NTC pilot. [#3](https://github.com/mohamedzayn472/VLSID/issues/3) |
+| Analog fixture and sensor study (H) | Ten NTCs responded to heating. H-002 provides a manually measured fixed-divider baseline. | Book the external source and scope for H-017, then compare the captured resistance with the DMM reference. [#3](https://github.com/mohamedzayn472/VLSID/issues/3) |
 | Evidence and submission (D) | Run and claims registers, comparison plan, report outline and video shot list exist. | Link each result to the correct build/run; confirm upload instructions with the team and prepare the report and video. [#5](https://github.com/mohamedzayn472/VLSID/issues/5) |
 
 ### Workstream owners

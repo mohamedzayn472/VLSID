@@ -40,6 +40,8 @@ Local evidence identifiers for maintainers are `f08-10h3-phase2a-20261209-1736`,
 
 ## H-017 fixed-resistor control
 
+The [bench run card and earlier measurements](H017_BENCH.md) identify the available manual baseline and the scope data still needed.
+
 The accepted build has no active DAC excitation, paired timestamped ADC capture, or UART acquisition export. P014 is configured as an input. The initial control uses an external excitation source and a two-channel scope with the board disconnected.
 
 1. Measure both nominal 4.7 kΩ resistors separately with a DMM. Record the upper series resistor and the lower control resistor in ohms.

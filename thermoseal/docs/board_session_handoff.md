@@ -1,6 +1,6 @@
 # Board and sensor bench handoff
 
-The board is already with Mohamed Zayn Ismail (F). Board-only development can continue. The remaining analog components are expected Monday, 7 December. Sunday, 6 December is the pre-hardware handoff. Use the [README tracker](../../README.md) for current dates and the [December 3 review](project_review_2026-12-03.md) for recorded board checkpoints.
+**10 December handoff.** H.2 Gate 6 closed event 3. H.3 passed on `deploy-1536`: event 4 was logged once, its recovery callback ran once, replay was denied and the stack evaluator passed. The board was released after debugger close. Rohan's next run uses an external source and scope. See the [bench run card](H017_BENCH.md). The earlier integration checklist below remains available for a future acquisition build.
 
 | Step | Owner | Handoff |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # Board integration handoff
 
-The board is in hand. The portable C core has passed host checks, and a paired RA6E2 development build exists. Integrating physical acquisition, target provisioning, signed UART output and the combined alarm remains open. The [December review](docs/project_review_2026-12-03.md) identifies the current build, stack and storage constraints.
+H.2 Gate 6 closed event 3. H.3 passed on `deploy-1536`: event 4 was logged once, its recovery callback ran once, replay was denied and the stack evaluator passed. The board was released after debugger close. Use the [H-017 scope run card](docs/H017_BENCH.md) for the immediate bench task. The build-only procedures below apply to later integration.
 
 ## Build-only work for the BGK-RA6E2
 

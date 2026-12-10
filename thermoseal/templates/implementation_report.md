@@ -2,7 +2,7 @@
 
 Working report for the accepted VLSID 2027 implementation. Transfer the sections below into the committee’s template when it arrives. Use the registered author order and actual contributions. Follow the [submission coverage plan](../docs/SUBMISSION_COVERAGE.md) to align each result with its run, video timestamp and report section.
 
-**9 December 2026.** The portable measurement pipeline has host evidence. The latest Role F board checkpoint is F08.10H.2 Gate 5, and Gate 6 recovery closeout is pending. See the [current project checkpoint](../docs/PROJECT_STATUS.md) and the [earlier baseline review](../docs/project_review_2026-12-03.md).
+**10 December 2026.** H.2 Gate 6 closed event 3. H.3 passed on `deploy-1536`: event 4 was logged once, its recovery callback ran once, replay was denied and the stack evaluator passed. The board was released after debugger close. [Project checkpoint](../docs/PROJECT_STATUS.md).
 
 ## Summary
 
@@ -24,6 +24,8 @@ A message authentication tag verifies the signed bytes and a freshness check rej
 - **Wire protocol & Secure boundary:** Specified in `PROTOCOL_V1.md` (`TSW1`, 40-byte header + `4 * count` samples + 32-byte HMAC-SHA-256) and `SECURITY_REVIEW.md`. `ts_probe()` and `ts_gw_copy_frame()` zeroize working window structs and staged frames on completion and scrub partial buffers on failure so zero unauthenticated bytes leave Secure RAM. `ts_analyze()` gates CUSUM updates on `TS_ID_MISMATCH` so an impostor presentation preserves existing drift state.
 - FSP 6.6.0 paired development images exist. The historical development configuration used a 1 KiB Secure main stack; the isolated H.2 `deploy-1536` validation candidate used 1,536 B. Its observed duplicate-path watermark does not size the future integrated acquisition path. Report the exact build/map and measure the relevant paths on the filmed candidate.
 
+The hardware team reported an H-002 manual divider baseline. The synchronized [H-017 control](../docs/H017_BENCH.md) and integrated measurement trials remain pending.
+
 ## Evaluation method
 
 For each test record the board and build ID, sensor and lot, circuit and instrument settings, ambient condition, session split, sample interval, actual numerator/denominator, raw archive reference and evidence type. Keep genuine controls and held-out comparisons separate; use the same traces for paired drift baselines. For the main board demonstration save a healthy signed capture, identical-frame rejection and controlled LED1 response in one continuous take. Save evidence of the board’s actual verified features, not just a synthetic preflight result.
@@ -32,7 +34,7 @@ For each test record the board and build ID, sensor and lot, circuit and instrum
 
 The thermal identity and drift results below are synthetic or host-only. The [current board checkpoint and evidence index](../docs/PROJECT_STATUS.md) and the [earlier board evidence index](../docs/evidence_index_2026-12-03.csv) catalog separate target runs.
 
-**Board-only results:** The 7F and 10F prototypes each executed one authorized recovery test callback and rejected replay. H.2 Gates 4–5 confirmed selected isolation, one event-3 append and duplicate suppression. The Secure stack watermark was 692 of 1,536 B on the duplicate path only; event 3 was left RESERVED, so H.2 Gate 6 is not complete. Simulated storage interruptions and the debugger-assisted prototype callback do not establish production recovery or physical brownout tolerance.
+**Board recovery results.** H.2 Gate 6 and all H.3 phases passed. The final event 4 action counter stayed at one through replay and direct duplicate denial. The largest measured path used 852/1,536 B with the seal intact. [Qualification record](../docs/role_f_qualification.md).
 
 | Claim | Test conditions | Raw run IDs | Measured result and denominator | Uncertainty or limitation |
 | --- | --- | --- | --- | --- |

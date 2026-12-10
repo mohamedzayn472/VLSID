@@ -1,6 +1,8 @@
 # ThermoSeal Decision, Contribution & AI-Assistance Log
 
-**3 December update.** F holds the board. Remaining analog components are expected 7 December, following the 6 December software handoff. The roster below is current. The dated procurement and pilot decisions are historical. The [README tracker](../../README.md) and [December 3 review](project_review_2026-12-03.md) record the current gates.
+**10 December update.** Role F closed H.3 and released the board. Role H reported preliminary hardware measurements and owns the [H-017 scope capture](H017_BENCH.md). See the [current tracker](PROJECT_STATUS.md) for remaining integration work.
+
+**3 December historical entry.** F holds the board. Remaining analog components are expected 7 December, following the 6 December software handoff. The roster below is current. The dated procurement and pilot decisions are historical. The [README tracker](../../README.md) and [December 3 review](project_review_2026-12-03.md) record the gates tracked at that date.
 
 The 3 December documentation review used Codex to inventory artifacts, compare build hashes and rerun host tests. F and D own final sign-off on board evidence.
 
