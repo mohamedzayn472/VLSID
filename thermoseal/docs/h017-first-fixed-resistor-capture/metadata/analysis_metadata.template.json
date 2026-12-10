@@ -1,0 +1,89 @@
+{
+  "evidence_class": null,
+  "run_id": null,
+  "fixture_revision": null,
+  "firmware_revision": "h017-diag-20261210-isolated",
+  "adc_reference_v": null,
+  "reference_method": null,
+  "ambient_c": null,
+  "ambient_method": null,
+  "series_resistor_ohm": 4720,
+  "series_resistor_method": "Prior individual resistance measurement with Mastech MAS830L",
+  "settings": {
+    "adc_max_code": null,
+    "dac_max_code": null,
+    "min_drop_codes": 4,
+    "pair_rate_hz": 50,
+    "timing_tolerance_fraction": 0.1
+  },
+  "adc_configuration": {
+    "excitation_channel_pin_header": "P000 / AN000, J6 pin 1 (A0)",
+    "midpoint_channel_pin_header": "P001 / AN001, J6 pin 2 (A1)",
+    "conversion_order": [
+      "AN000",
+      "AN001"
+    ],
+    "adsstr0": "0x0B",
+    "adsstr1": "0x0B",
+    "adc_clock_hz": 50000000,
+    "dac_write_to_first_sample_us": null,
+    "delay_source": "Firmware control flow, hardware delay measurement pending",
+    "channel_skew_us": null,
+    "adc_clock_basis": "Nominal PCLKC, 200 MHz PLL divided by 4",
+    "sampling_cycles_per_channel": 11,
+    "sampling_aperture_ns_nominal": 220,
+    "scan_period_us_configured": 20000,
+    "sampling_register_source": "Device reset defaults left unchanged by firmware and FSP scan setup",
+    "sampling_register_hardware_readback": "pending",
+    "dac_write_to_first_sample_source_behavior": {
+      "startup": "DAC code 1200 is written before UART metadata and header. First scan occurs on the first 20 ms timer tick after arming, so the delay also includes pre-arm UART time.",
+      "normal_transitions": "At indices 500 and 1000 the preceding scan completion normally stages the DAC write, leaving slightly less than 20 ms before the next sample.",
+      "fallback": "If staging is missed, the fallback writes the DAC and starts the ADC scan on the same timer tick, with no explicit settling delay."
+    }
+  },
+  "fixed_resistor_control": {
+    "lower_resistor_ohm": 4740,
+    "lower_resistor_method": "Prior individual resistance measurement with Mastech MAS830L"
+  },
+  "capture_expectations": [
+    {
+      "sensor_id": null,
+      "lot_id": null,
+      "socket_id": null,
+      "cycle_id": null,
+      "expected_start_index": 0,
+      "expected_sample_count": 1500
+    }
+  ],
+  "applied_dac_changes": [
+    {
+      "sample_index": 0,
+      "timestamp_us": null,
+      "dac_code": 1200,
+      "phase": "baseline_low"
+    },
+    {
+      "sample_index": 500,
+      "timestamp_us": null,
+      "dac_code": 3200,
+      "phase": "step_high"
+    },
+    {
+      "sample_index": 1000,
+      "timestamp_us": null,
+      "dac_code": 1200,
+      "phase": "return_low"
+    }
+  ],
+  "firmware_images": {
+    "status": "Role F verified SHA-256 of the planned image pair",
+    "secure": {
+      "filename": "thermoseal_s_h017_code_only.bin",
+      "sha256": "16F35F9D944E53ADDBA9DDC877754100EABD7A4B882019E36F22BCC3ED81699F"
+    },
+    "non_secure": {
+      "filename": "thermoseal_ns_h017.bin",
+      "sha256": "E0A413955DEA711EE95C75A12D3F23303B8D7E11123FA882A7F2240F6615571D"
+    }
+  }
+}
