@@ -1,14 +1,14 @@
 # ThermoSeal: project checkpoint and resume guide
 
-**10 December 2026.** H.2 Gate 6 closed event 3. H.3 passed on `deploy-1536`: event 4 was logged once, its recovery callback ran once, replay was denied and the stack evaluator passed. The board was released after debugger close. See the [qualification record](role_f_qualification.md) and [H-017 bench handoff](H017_BENCH.md).
+**11 December 2026.** H.2 Gate 6 closed event 3 and H.3 qualified event 4 on `deploy-1536`. The subsequent H-017 board-only run passed on its own isolated pair. Both results are archived. The next physical checkpoint is one [buffered fixed-resistor run](H017_BENCH.md).
 
 ## Where to resume
 
 | Track | Last evidenced result | Next action / owner |
 | --- | --- | --- |
-| Role F: target firmware | H.2 Gate 6 and H.3 passed on hardware. | F: resolve UART and storage allocation, integrate paired acquisition and requalify. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) |
+| Role F: target firmware | H.2 Gate 6 and H.3 passed. The H-017 diagnostic passed 1,500/1,500 paired exports at 20 ms on hardware. | F: support the buffered run, resolve #8 storage allocation, then integrate and requalify acquisition, signing and alarm behavior. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) |
 | Role F: workspace and reproduction | Item 6 reproducible in isolation; H.2 deployment and validation builds reproducible in isolation. Live e² studio integration is **pending**, not delivered by this documentation change. | F: reconcile patches and build settings in an isolated copy first. Review backup/restore and versioned build inputs before any live application. |
-| Role H: analog fixture | Standalone divider and preliminary NTC experiments reported for 7–9 December. | H: confirm scope and external source, capture H-017 and send original CSV and DMM readings. [#3](https://github.com/mohamedzayn472/VLSID/issues/3) |
+| Role H: analog fixture | Standalone observations reported for 7–9 December. The buffered H-017 bench sheet and revision 2 wiring are ready. | H: confirm MCP6002 installation, measure actual VREF and both buffer outputs at 1200/3200, and return the original buffered capture. [#3](https://github.com/mohamedzayn472/VLSID/issues/3) |
 | Role V: PC verification and study | Repeatable frozen TSW1 preflights and five receiver/verifier/pilot tests passed on host/synthetic data. | V + F: capture a real signed SCI0 window, demonstrate fresh/duplicate verdicts, enroll from accepted windows, then score separate held-out windows. [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
 | Measurement authentication | Exact tested source and host logs are published for review in [PR #15](https://github.com/mohamedzayn472/VLSID/pull/15), including the recovered commit. The 41 interruptions are simulated. [PR #14](https://github.com/mohamedzayn472/VLSID/pull/14) is the documentation companion. | V checks the verifier/enrollment contract; F reviews storage and target integration. Physical enrollment and power-off replay are not established. [#8](https://github.com/mohamedzayn472/VLSID/issues/8) |
 | Detector and alarm | Alarm-clear policy has host evidence (665 synthetic observations). This does not establish real LED1 behavior. | F + detector teammate: reconcile the exact detector revision and verify calibrated detection, single LED1 ownership, and clear behavior on the physical setup. [#9](https://github.com/mohamedzayn472/VLSID/issues/9) |
@@ -32,10 +32,16 @@
 | H.2 Gate 5 | Target PASS | Qualifying warm duplicate returned ALREADY_PRESENT; ten archived Flash/option regions match Gate 4 byte-for-byte and no FSP Write/Erase breakpoint hits were observed. Duplicate-path stack watermark: 692/1,536 B (45.05%), 844 B margin; seal intact. Two earlier attempts stopped at precheck assertion bugs before reset, painting or Flash changes; the completed run and both aborted logs are retained. |
 | H.2 Gate 6 | Target PASS | Event 3 consumed at generation 7. Replay denied. |
 | H.3 | Target + offline evaluation PASS | Event 4 capture, first append, durable consumption and duplicate denial. Path R1 used 852 B with 684 B remaining. |
+| H-017 board-only | Target PASS | One fixture-disconnected capture, 1,500 consecutive paired rows at 20 ms, zero acquisition/UART errors and 11 matching readback regions. [Checkout record](h017-first-fixed-resistor-capture/BOARD_ONLY_RESULT.md) |
 
 ## Last observed board state
 
-- Target image: `deploy-1536` (DIAG=0), 32,768-byte Secure code image, SHA-256 `1C190919CD994BA56C7BB5A03A68A82553CB8C81DB8B21ECEA3A310999B31A58`. Non-Secure continued running; NSC version `0x00010000`.
+- The installed H-017 pair is the `2026-12-10` board-only build pinned in the [checkout record](h017-first-fixed-resistor-capture/BOARD_ONLY_RESULT.md). The run ended idle with both timers stopped, DAC0 disabled and J-Link closed. The fixture was disconnected. MCP6002 installation and buffered results remain pending.
+- Both code windows and nine protected Data Flash/option regions passed post-run comparison. Use the H-017 symbol map for this image pair.
+
+### Archived H.3 recovery baseline
+
+- Recovery image: `deploy-1536` (DIAG=0), 32,768-byte Secure code image, SHA-256 `1C190919CD994BA56C7BB5A03A68A82553CB8C81DB8B21ECEA3A310999B31A58`. Non-Secure continued running; NSC version `0x00010000`.
 - Copy A committed generation 9, event 4 CONSUMED, action 1. Copy B retained generation 8, event 4 RESERVED. The latest valid journal entry is Copy A.
 - Logger checked 58 slots, 54 blank and four occupied. Slot 3 holds event 4. First blank: 0x08000180. Final warm startup skipped append. The debugger closed and this checkpoint no longer requires board power.
 - Do not carry over older candidate addresses. Under `deploy-1536`, the old isolation address is inside the larger stack, and old debugger scratch overlaps relocated live data. Use the candidate-specific symbol manifest and address compatibility matrix after approval.
@@ -43,8 +49,8 @@
 
 ## Closeout and remaining risks
 
-1. **H-017 (H/V):** collect the synchronized external-source divider capture and compare the lower resistance with its DMM reading.
-2. **Acquisition architecture (F/V):** agree paired sampling, timestamp and export interfaces, UART routing and Issue #8 storage allocation before integrating firmware.
+1. **H-017 (H/F/V):** H assembles the two-buffer fixture and measures its supply, reference and plateau voltages. H and F collect one buffered run. V compares settled resistance with the 4,740 Ω DMM result and archives the analysis.
+2. **Acquisition integration (F/V):** carry the verified paired capture path into the integrated build. Agree the production export interface and Issue #8 storage allocation, then verify a real signed SCI0 window.
 3. **Synchronize and reproduce the build (F):** verify candidate-specific source and config diffs, ordered linking, exact input provenance, maps and binary hashes. Keep the isolated candidate and live workspace statuses distinct. Secure code rollback cannot undo journal or log changes.
 4. **Keep production claims gated:** recovery uses prototype credentials and a debugger-assisted test callback; production provisioning and a normal runtime dispatcher remain open. Physical Flash brownout testing was not performed. Simulated interruption results are not physical brownout evidence.
 5. **Complete the physical system demo (H/F/V/D):** verify fixture and fixed-resistor controls, live authenticated SCI0, physical enrollment and held-out thermal identity, Secure LED1 behavior and run denominators. Record the final report/video separately from board recovery tests.
@@ -66,5 +72,6 @@ Paths below are artifact IDs or filenames relative to the owner’s **local vali
 | H.2 Gates 1–3 | `f08-10h2-gate1-20261209-1126/GATE1-REPORT.md`; `f08-10h2-gate2-20261209-1132/GATE2-REPORT.md`; `f08-10h2-gate3-20261209-1135/GATE3-REPORT.md` |
 | H.2 Gates 4–5 | `f08-10h2-gate4-20261209-1140/GATE4-REPORT.md`; `f08-10h2-gate5-20261209-1150/GATE5-REPORT.md`, `gate5-run.log`, `gate5-decode.txt` and both aborted precheck logs |
 | H.3 closeout | `f08-10h3-phase2d-run-20261209-2045/PHASE2D-REPORT.md` and `h3-stack-eval.txt`. Earlier phase IDs are in the [qualification record](role_f_qualification.md). |
+| H-017 board-only PASS | [Build identity, verified results and artifact SHA-256](h017-first-fixed-resistor-capture/BOARD_ONLY_RESULT.md). |
 
 Future handoffs: append a dated gate or workstream result with the build ID, evidence class, pass/fail and denominator, archive reference, first unresolved gate and owner. Update the README and linked issue in the same pass. Preserve older evidence instead of replacing it with a later claim.

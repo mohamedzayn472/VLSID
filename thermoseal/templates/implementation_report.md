@@ -2,7 +2,7 @@
 
 Working report for the accepted VLSID 2027 implementation. Transfer the sections below into the committee’s template when it arrives. Use the registered author order and actual contributions. Follow the [submission coverage plan](../docs/SUBMISSION_COVERAGE.md) to align each result with its run, video timestamp and report section.
 
-**10 December 2026.** H.2 Gate 6 closed event 3. H.3 passed on `deploy-1536`: event 4 was logged once, its recovery callback ran once, replay was denied and the stack evaluator passed. The board was released after debugger close. [Project checkpoint](../docs/PROJECT_STATUS.md).
+**11 December 2026.** H.2 Gate 6 and H.3 passed on the recovery image. The separate H-017 diagnostic then passed the fixture-disconnected target checkout. [Project checkpoint](../docs/PROJECT_STATUS.md)
 
 ## Summary
 
@@ -24,7 +24,7 @@ A message authentication tag verifies the signed bytes and a freshness check rej
 - **Wire protocol & Secure boundary:** Specified in `PROTOCOL_V1.md` (`TSW1`, 40-byte header + `4 * count` samples + 32-byte HMAC-SHA-256) and `SECURITY_REVIEW.md`. `ts_probe()` and `ts_gw_copy_frame()` zeroize working window structs and staged frames on completion and scrub partial buffers on failure so zero unauthenticated bytes leave Secure RAM. `ts_analyze()` gates CUSUM updates on `TS_ID_MISMATCH` so an impostor presentation preserves existing drift state.
 - FSP 6.6.0 paired development images exist. The historical development configuration used a 1 KiB Secure main stack; the isolated H.2 `deploy-1536` validation candidate used 1,536 B. Its observed duplicate-path watermark does not size the future integrated acquisition path. Report the exact build/map and measure the relevant paths on the filmed candidate.
 
-The hardware team reported an H-002 manual divider baseline. The synchronized [H-017 control](../docs/H017_BENCH.md) and integrated measurement trials remain pending.
+The hardware team reported an H-002 manual divider baseline. The [H-017 board-only checkout](../docs/h017-first-fixed-resistor-capture/BOARD_ONLY_RESULT.md) exported 1,500 pairs at 20 ms. The buffered divider measurement and integrated thermal trials remain open.
 
 ## Evaluation method
 

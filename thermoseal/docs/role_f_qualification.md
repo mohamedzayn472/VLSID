@@ -1,6 +1,6 @@
 # Role F firmware qualification and bench handoff
 
-Updated 10 December 2026. F08.10H.3 passed on the Renesas BGK-RA6E2. The board has been released from the recovery test. H-017 is prepared for a physical fixed-resistor control run. Its measurements are pending.
+Updated 11 December 2026. F08.10H.3 passed on the Renesas BGK-RA6E2. See the H-017 section for the subsequent acquisition result.
 
 ## Build under test
 
@@ -38,17 +38,10 @@ Raw reads of erased Data Flash did not establish blank status. The accepted proc
 
 Local evidence identifiers for maintainers are `f08-10h3-phase2a-20261209-1736`, `f08-10h3-phase2b-run-20261209-1851`, `f08-10h3-phase2c-20261209-1859`, and `f08-10h3-phase2d-run-20261209-2045`. The final archive contains the run log, closeout report and stack evaluation.
 
-## H-017 fixed-resistor control
+## H-017 acquisition diagnostic
 
-The [bench run card and earlier measurements](H017_BENCH.md) identify the available manual baseline and the scope data still needed.
-
-The accepted build has no active DAC excitation, paired timestamped ADC capture, or UART acquisition export. P014 is configured as an input. The initial control uses an external excitation source and a two-channel scope with the board disconnected.
-
-1. Measure both nominal 4.7 kΩ resistors separately with a DMM. Record the upper series resistor and the lower control resistor in ohms.
-2. Capture the divider input on CH1 and midpoint on CH2 on a shared time axis. Record one excitation change with settled intervals before and after. Save the original two-channel CSV.
-3. Record the fixture revision, ambient temperature, source settings, scope model, actual sample rate, units and probe scaling. Record settling and channel timing skew, marking skew unmeasured when appropriate.
-4. On a settled interval with a measurable voltage drop across the upper resistor, calculate the lower resistance as `R_top × V_mid / (V_exc − V_mid)` and compare it with its DMM reading. The 50 pairs/s target applies to the future board logger.
+A separate isolated firmware pair passed the [fixture-disconnected H-017 checkout](h017-first-fixed-resistor-capture/BOARD_ONLY_RESULT.md). The accepted recovery build and the H-017 diagnostic have separate hashes and test scopes. The next analog step is the [buffered fixed-resistor control](H017_BENCH.md).
 
 ## Remaining Role F work
 
-Resolve the Issue #8 Data Flash allocation conflict and UART routing with the integration team. Implement DAC excitation, paired ADC acquisition, timestamps and export. Integrate measurement authentication and alarm handling, then repeat memory, stack and end-to-end checks on the integrated build. Physical sensor characterization and H-017 results remain pending.
+Support the buffered checkout and reconcile the isolated target work with the live workspace. Resolve the Issue #8 Data Flash allocation and integrate measurement authentication and alarm handling. Repeat memory, stack and end-to-end checks on the integrated build. Physical sensor characterization remains open.

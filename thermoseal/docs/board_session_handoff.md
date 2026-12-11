@@ -1,6 +1,6 @@
 # Board and sensor bench handoff
 
-**10 December handoff.** H.2 Gate 6 closed event 3. H.3 passed on `deploy-1536`: event 4 was logged once, its recovery callback ran once, replay was denied and the stack evaluator passed. The board was released after debugger close. Rohan's next run uses an external source and scope. See the [bench run card](H017_BENCH.md). The earlier integration checklist below remains available for a future acquisition build.
+**11 December handoff.** H.2 Gate 6 and H.3 recovery passed. The newer H-017 pair is installed and passed one fixture-disconnected capture. Use the [updated H-017 run card and bench sheet](H017_BENCH.md) for the next buffered run after MCP6002 installation. The earlier integration checklist remains below.
 
 | Step | Owner | Handoff |
 | --- | --- | --- |

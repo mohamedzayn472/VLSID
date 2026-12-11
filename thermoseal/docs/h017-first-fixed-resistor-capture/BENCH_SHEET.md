@@ -1,4 +1,6 @@
-# ThermoSeal H-017 first fixed-resistor capture
+# ThermoSeal H-017 buffered fixed-resistor capture
+
+**Pending hardware run.** The [fixture-disconnected checkout passed](BOARD_ONLY_RESULT.md). Use the revision 2 team package for the receiver and preflight/trigger tools.
 
 | Run details | Entry |
 |---|---|
@@ -7,20 +9,20 @@
 | Operator | |
 | Fixture revision | |
 | Ambient temperature and measurement method | |
-| Board | Renesas BGK-RA6E2 |
+| Board and revision | Renesas RA6E2; record silkscreen and revision |
 | AFE | MCP6002 buffered dual-ADC divider |
 
 ## Role F settings
 
-Role F verified the hashes of the planned image pair. ADC timing comes from the firmware source and device register definition. Hardware readback of the sampling registers is pending.
+Role F verified this image pair on the board. ADC timing comes from the firmware source and device register definition. Hardware readback of the sampling registers is pending.
 
 | Field | Confirmed value |
 |---|---|
 | Exact firmware build ID | `h017-diag-20261210-isolated` |
-| Secure image and SHA-256 | `thermoseal_s_h017_code_only.bin` · `16F35F9D944E53ADDBA9DDC877754100EABD7A4B882019E36F22BCC3ED81699F` |
-| Non-Secure image and SHA-256 | `thermoseal_ns_h017.bin` · `E0A413955DEA711EE95C75A12D3F23303B8D7E11123FA882A7F2240F6615571D` |
-| Buffered excitation ADC channel, pin, and header | P000 / AN000, J6 pin 1 (A0) |
-| Midpoint ADC channel, pin, and header | P001 / AN001, J6 pin 2 (A1) |
+| Secure image and SHA-256 | `thermoseal_s_h017_code_only.bin` · `F5C7B8DEFDB8F868633EB86DC4EE3C84409A673C077DE065D649AAAF549C29BC` |
+| Non-Secure image and SHA-256 | `thermoseal_ns_h017.bin` · `365748FA0FD9388554A4C9F6A512E4B0EC602712C5C197BBE57C3323DEE1A5AB` |
+| Buffered excitation ADC channel, pin, and header | MCP6002 A output → P000 / AN000 (A0), FPB J6 pin 1 |
+| Buffered midpoint ADC channel, pin, and header | MCP6002 B output → P001 / AN001 (A1), FPB J6 pin 2 |
 | ADC conversion order | AN000 first, AN001 second |
 | ADSSTR0 | `0x0B` reset default, 11 ADC clock cycles |
 | ADSSTR1 | `0x0B` reset default, 11 ADC clock cycles |
@@ -34,23 +36,33 @@ Role F verified the hashes of the planned image pair. ADC timing comes from the 
 - **Normal transitions.** At indices 500 and 1000 the preceding scan completion normally stages the DAC write, leaving slightly less than 20 ms before the next sample.
 - **Fallback.** If staging is missed, the fallback writes the DAC and starts the ADC scan on the same timer tick, with no explicit settling delay.
 
+## Wiring and preflight
+
+Follow the board-specific schematic for connector numbering. On FPB-RA6E2 v1, the references are PMOD2 pin 10 for P014/DA0, J6 pin 1 for A0/AN000 and J6 pin 2 for A1/AN001. Confirm the labels on the actual board.
+
+- DA0 feeds MCP6002 channel A in unity gain. Its output drives the top of the 4,720 Ω series resistor and A0. The 4,740 Ω control resistor connects the divider midpoint to common ground.
+- The raw midpoint feeds MCP6002 channel B in unity gain. Channel B output drives A1. For PDIP-8, connect midpoint to pin 5, join pin 7 to pin 6 for feedback, and connect pin 7 to A1.
+- Use a shared ground and confirm the measured MCP6002 supply and ADC reference. Probe channel A and B outputs for the plateau voltages. See the [MCP6002 datasheet](https://www.microchip.com/en-us/product/MCP6002).
+
 ## Before capture
 
 - [ ] Label the measured 4,720 Ω upper resistor and 4,740 Ω control resistor.
 - [ ] With power off, verify the assembled divider, supply connections, common ground, and continuity.
 - [ ] Confirm Role F’s ADC pin mapping before connecting the MCU signal wires.
-- [ ] Record the ADC reference and take independent excitation and midpoint voltage readings at both DAC levels.
+- [ ] Verify the fixture’s input/output limits and the installed firmware using the preflight in the revision 2 run card.
+- [ ] Record the ADC reference and take independent readings at both buffer outputs for both DAC levels.
 
 | Measurement | Reading | Instrument or method |
 |---|---|---|
 | Upper resistor | 4,720 Ω | Prior individual reading, Mastech MAS830L |
 | Fixed control resistor | 4,740 Ω | Prior individual reading, Mastech MAS830L |
-| Actual ADC reference (V) | | |
+| MCP6002 supply VDD − VSS (V) | | |
+| Actual ADC reference VREFH0 − VREFL0 (V) | | |
 | Voltage meter range and uncertainty, if known | | |
 
 ## Capture and plateau readings
 
-Collect **1,500 pairs at 50 pairs/s**, with 500 pairs per plateau. Record actual DAC-write timestamps from the acquisition.
+Collect **1,500 pairs at 50 pairs/s**, with 500 pairs per plateau. Retain the recorded applied-DAC timestamps and use a scope for physical edge timing. Start the 115200 8N1 receiver before the single trigger. Require both receiver and board readback pass verdicts.
 
 | Phase | DAC code | Pair indices | Excitation (V) | Midpoint (V) | DAC-write time (µs) |
 |---|---:|---|---|---|---|
@@ -76,7 +88,7 @@ Use the matching cycle in `analysis/summary.json`. Mark each result after review
 
 ## Save the run
 
-- [ ] Save the original raw export and firmware metadata in `raw/`.
+- [ ] Save the original UART log, extracted CSV, firmware metadata, checkout log and any scope trace in `raw/`.
 - [ ] Save separate analysis metadata with measured values, methods, run identity, and confirmed settings in `metadata/`.
 - [ ] Use `analysis/` as the analyzer’s new output directory. Keep `summary.json`, `samples.csv`, and the waveform plot there.
 - [ ] Record any anomalies below.

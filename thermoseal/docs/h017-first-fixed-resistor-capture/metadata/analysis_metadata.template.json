@@ -17,8 +17,8 @@
     "timing_tolerance_fraction": 0.1
   },
   "adc_configuration": {
-    "excitation_channel_pin_header": "P000 / AN000, J6 pin 1 (A0)",
-    "midpoint_channel_pin_header": "P001 / AN001, J6 pin 2 (A1)",
+    "excitation_channel_pin_header": "MCP6002 A output to P000 / AN000 (A0; FPB J6 pin 1)",
+    "midpoint_channel_pin_header": "MCP6002 B output to P001 / AN001 (A1; FPB J6 pin 2)",
     "conversion_order": [
       "AN000",
       "AN001"
@@ -76,14 +76,14 @@
     }
   ],
   "firmware_images": {
-    "status": "Role F verified SHA-256 of the planned image pair",
+    "status": "Role F verified this pair on the board with the fixture disconnected",
     "secure": {
       "filename": "thermoseal_s_h017_code_only.bin",
-      "sha256": "16F35F9D944E53ADDBA9DDC877754100EABD7A4B882019E36F22BCC3ED81699F"
+      "sha256": "F5C7B8DEFDB8F868633EB86DC4EE3C84409A673C077DE065D649AAAF549C29BC"
     },
     "non_secure": {
       "filename": "thermoseal_ns_h017.bin",
-      "sha256": "E0A413955DEA711EE95C75A12D3F23303B8D7E11123FA882A7F2240F6615571D"
+      "sha256": "365748FA0FD9388554A4C9F6A512E4B0EC602712C5C197BBE57C3323DEE1A5AB"
     }
   }
 }

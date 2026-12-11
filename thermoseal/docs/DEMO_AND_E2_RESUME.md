@@ -1,6 +1,6 @@
 # ThermoSeal demo and offline E2 resume guide
 
-Updated 2026-12-10. Start with the [H-017 external-source control](H017_BENCH.md), then schedule integrated acquisition. This is an implementation handoff, not a test result. Preserve the [original evaluation plan](../../ThermoSeal_Execution_Plan.md) and use the [checkpoint](PROJECT_STATUS.md) for current target evidence. The immediate goal is one repeatable board capture and one uncut demo take; the offline E2 comparison does not block filming.
+Updated 2026-12-11. The H-017 diagnostic passed board-only acquisition. Start with the [two-buffer fixed-resistor control](H017_BENCH.md), then schedule signed acquisition and the integrated demo. Use the [checkpoint](PROJECT_STATUS.md) for current target evidence. The offline E2 comparison is a separate task.
 
 ## 1. Bench inventory and first actions
 
@@ -9,7 +9,7 @@ Updated 2026-12-10. Start with the [H-017 external-source control](H017_BENCH.md
 | BGK-RA6E2, MF52 beads | One kit in hand. Team reports ten HaiWang MF52 4.7 kΩ (at 25 °C), B=3600 K beads; count is team-reported. Retain the reported labels N01–N08 and SP-1/SP-2 and record part/lot provenance. Eight beads meet the count, but two traceable lots are still unconfirmed. One bead is enough for the live demo. |
 | Two-pin pluggable terminals | 2.54 mm type received. Verify complete mating halves and reliable short leads; assemble two repeatable socket positions for the reseating pilot. |
 | Breadboard, jumpers, DIP switch | Breadboard and jumpers reported available; verify fit and strain relief. Four-way DIP received but remains unwired unless separately adopted and validated. |
-| Fixed resistors | H-002 reported two measured 4.73 kΩ resistors. Measure the actual upper and lower resistors used for H-017. 4.7 kΩ / 1% is a candidate series resistor, not a validated DAC configuration. Use bench Check 2 to verify drive loading, settling, reference and noise before freezing the value. |
+| Fixed resistors | H-017’s individually measured series and control resistors are 4,720 Ω and 4,740 Ω. Confirm the installed values and measure drive loading, settling, reference and noise on the buffered fixture before freezing the configuration. |
 | Equipment | Lab borrowing is available for DMM, two-channel scope and probes, reference thermometer, controlled-temperature enclosure and decade box / measured series resistors. Confirm booking and actual instruments. Verify data-capable Micro-USB B cable on J8 and SCI0 Virtual COM on the demo PC. |
 | Exhibit | Use the cutaway motor concept, nominal 240 × 170 mm base: exposed MF52 bead, two-pin terminal, removable electronics tray and a sight opening for the board's LED1. The motor, windings and housing are printed scenery; no live motor, heater, pump or external LED. Dry-fit the actual board, breadboard, terminal and USB plug; verify LED1 sightline. The team's Blender rehearsal is not hardware evidence or fabrication sign-off. |
 

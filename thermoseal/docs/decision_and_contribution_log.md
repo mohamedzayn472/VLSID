@@ -1,6 +1,6 @@
 # ThermoSeal Decision, Contribution & AI-Assistance Log
 
-**10 December update.** Role F closed H.3 and released the board. Role H reported preliminary hardware measurements and owns the [H-017 scope capture](H017_BENCH.md). See the [current tracker](PROJECT_STATUS.md) for remaining integration work.
+**11 December update.** Role F completed H.3 and then passed the H-017 board-only acquisition checkout. Role H owns the next [buffered control](H017_BENCH.md). [Current tracker](PROJECT_STATUS.md)
 
 **3 December historical entry.** F holds the board. Remaining analog components are expected 7 December, following the 6 December software handoff. The roster below is current. The dated procurement and pilot decisions are historical. The [README tracker](../../README.md) and [December 3 review](project_review_2026-12-03.md) record the gates tracked at that date.
 
@@ -33,6 +33,8 @@ Maintain this log at the end of every lab or integration session (`ThermoSeal_Ex
 | `2026-11-30` | Primary key provisioning via `SSD` Data Flash TRNG + one-time J-Link `savebin` (`0x08000000`); PC-programmed key as fallback | Literally satisfies proposal ("TRNG-generated `K`, never reaches Normal World"); Day-1 `SSD` read check decides between primary and fallback. | **Pending Day-1 check** | `F` |
 | `2026-11-30` | Defer `E3` (reactive emulator) until after `10 Dec` minimum demo | Protects single-board schedule for higher-priority pilot (`6 Dec`), `E1`/`E2`, and 8-unit/fridge studies; report as deferred if unfinished. | **Active** | `D` / `H` |
 | `2026-11-30` | Pin target toolchain to `e² studio 2026-07` + `FSP 6.6.0` + `GCC ARM Embedded 13.2.1.arm-13-7` | Matches the installed build environment and verified `BGK-RA6E2` LED1 Blinky project; portable `thermoseal/firmware/*.c` has zero FSP dependencies. Verified in `FSP 6.6.0` headers: `r_flash_hp` (`64 B` erase / `4 B` write), `R_TRNG`/`HW_SCE_RNG_Read()`, runtime IDAU via `R_BSP_SecurityInit()` (`BSP_FEATURE_TZ_HAS_DLM == 0`), and external `P014` <-> `P000` loopback jumper required. | **Pinned (S+NS build pending)** | `F` / `D` |
+
+| `2026-12-10` | Use the isolated H-017 pair and two MCP6002 unity-gain buffers for the fixed-resistor diagnostic | Board-only capture passed. A0 senses the buffered excitation and A1 senses the output of the midpoint follower. | **Buffered run pending** | `F` / `H` |
 
 ---
 

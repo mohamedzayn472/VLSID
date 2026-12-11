@@ -11,3 +11,4 @@ Fixed resistor and series resistance box and disconnect link,health and passive 
 Buffer and decoupling,drive revision,as needed,conditional,3.3 V rail-to-rail op-amp + decoupling only if DAC headroom or settling fails bench Check 2,pending pilot,,,
 2-pin pluggable terminal,removable sensor fixture,2 complete mating pairs,two connectors passed basic continuity and retention,2.54 mm pitch,team in hand,,,
 4-way DIP slide switch,optional; not required,0 required,two switches passed 16 continuity states; final integration pending,2.54 mm pitch,team in hand,,,
+MCP6002 dual buffer,H-017 buffered fixed-resistor run,1,installation pending confirmation,3.3 V supply; channel A buffers excitation and channel B buffers midpoint; unity gain,Role H,,,
