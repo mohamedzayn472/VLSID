@@ -1,0 +1,20 @@
+test_capture_clock_rollover_and_invalid_rows (test_auth_handoff.AuthHandoffTests.test_capture_clock_rollover_and_invalid_rows) ... ok
+test_enrollment_profile_generation_and_match_vs_mismatch (test_auth_handoff.AuthHandoffTests.test_enrollment_profile_generation_and_match_vs_mismatch) ... ok
+test_secure_capture_unenrolled_handoff_and_duplicate_rejection (test_auth_handoff.AuthHandoffTests.test_secure_capture_unenrolled_handoff_and_duplicate_rejection) ... ok
+test_synthetic_fixture_unenrolled_via_simulator (test_auth_handoff.AuthHandoffTests.test_synthetic_fixture_unenrolled_via_simulator) ... ok
+test_verdict_1_message_freshness_fresh_stale_and_replayed (test_auth_handoff.AuthHandoffTests.test_verdict_1_message_freshness_fresh_stale_and_replayed) ... ok
+test_verdict_2_unenrolled_status_not_accepted_as_enrolled (test_auth_handoff.AuthHandoffTests.test_verdict_2_unenrolled_status_not_accepted_as_enrolled) ... ok
+test_verdict_3_matching_profile_clean_window_csv (test_auth_handoff.AuthHandoffTests.test_verdict_3_matching_profile_clean_window_csv) ... ok
+test_verdict_4_mismatched_profile_sensor_schema_and_invalid_csv (test_auth_handoff.AuthHandoffTests.test_verdict_4_mismatched_profile_sensor_schema_and_invalid_csv) ... ok
+test_conflicts (test_handoff_layout.LayoutTests.test_conflicts) ... ok
+test_proposal (test_handoff_layout.LayoutTests.test_proposal) ... ok
+test_canonical_normal_bin_verify_replay_and_fixture_key_guard (test_verification_suite.VerificationSuiteTests.test_canonical_normal_bin_verify_replay_and_fixture_key_guard) ... ok
+test_cli_receive_file_smoke (test_verification_suite.VerificationSuiteTests.test_cli_receive_file_smoke) ... ok
+test_pilot_gate_requires_socket_swap_and_passes_full_pilot (test_verification_suite.VerificationSuiteTests.test_pilot_gate_requires_socket_swap_and_passes_full_pilot) ... ok
+test_tsw1_transport_framing_and_blank_line_handling (test_verification_suite.VerificationSuiteTests.test_tsw1_transport_framing_and_blank_line_handling) ... ok
+test_unattended_e1_and_e2_attack_runner (test_verification_suite.VerificationSuiteTests.test_unattended_e1_and_e2_attack_runner) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 1.996s
+
+OK

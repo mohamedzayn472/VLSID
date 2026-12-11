@@ -100,7 +100,9 @@ class TSW1Verifier:
         freshness_db_path: Path | str,
         security_config: Optional[SecurityConfig] = None,
         protocol: Optional[TSW1Protocol] = None,
+        *, rehearsal: bool = False,
     ) -> None:
+        self.rehearsal = rehearsal
         self.db = db
         self.freshness_db_path = Path(freshness_db_path)
         self.freshness_db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -156,7 +158,7 @@ class TSW1Verifier:
                 boot_id=peek_boot,
                 seq=peek_seq,
                 challenge_id=peek_chal,
-                synthetic=is_synthetic,
+                synthetic=is_synthetic or self.rehearsal,
                 auth_status="REJECTED",
                 category=SECURITY_CONFIG_FAILURE,
                 reason=str(exc),
@@ -174,7 +176,7 @@ class TSW1Verifier:
                 boot_id=None,
                 seq=None,
                 challenge_id=None,
-                synthetic=is_synthetic,
+                synthetic=is_synthetic or self.rehearsal,
                 auth_status="REJECTED",
                 category=PROTOCOL_FAILURE,
                 reason="Frame too short to determine device ID",
@@ -213,7 +215,7 @@ class TSW1Verifier:
                     boot_id=peek_boot,
                     seq=peek_seq,
                     challenge_id=peek_chal,
-                    synthetic=is_synthetic,
+                    synthetic=is_synthetic or self.rehearsal,
                     auth_status="REJECTED",
                     category=category,
                     reason=str(exc),
@@ -238,7 +240,7 @@ class TSW1Verifier:
                     boot_id=int(verified["boot"]),
                     seq=int(verified["sequence"]),
                     challenge_id=int(verified["challenge"]),
-                    synthetic=is_synthetic,
+                    synthetic=is_synthetic or self.rehearsal,
                     auth_status="AUTHENTICATED_CHALLENGE_MISMATCH",
                     category=CHALLENGE_FAILURE,
                     reason=(
@@ -283,7 +285,7 @@ class TSW1Verifier:
                     sample_count=int(verified["sample_count"]),
                     flags=",".join(flags),
                     authentication_status="AUTHENTICATED",
-                    synthetic=is_synthetic,
+                    synthetic=is_synthetic or self.rehearsal,
                     is_valid_measurement=is_valid_measurement,
                     received_timestamp=ts,
                     frame_sha256=verified["sha256"],
@@ -321,7 +323,7 @@ class TSW1Verifier:
                     ts_dropout=dropout,
                     ts_id_mismatch=id_mismatch,
                     accepted=False,
-                    synthetic=is_synthetic,
+                    synthetic=is_synthetic or self.rehearsal,
                     timestamp=ts,
                 )
                 return VerificationResult(
@@ -342,7 +344,7 @@ class TSW1Verifier:
                     gain_mohm_per_mw=int(verified["gain_mohm_per_mw"]),
                     tau_ms=int(verified["tau_ms"]),
                     flags=flags,
-                    synthetic=is_synthetic,
+                    synthetic=is_synthetic or self.rehearsal,
                     authentication_status="AUTHENTICATED",
                     rejection_category=QUALITY_FAILURE,
                     rejection_reason=reason,
@@ -377,7 +379,7 @@ class TSW1Verifier:
                 sample_count=int(verified["sample_count"]),
                 flags=",".join(flags),
                 authentication_status="AUTHENTICATED",
-                synthetic=is_synthetic,
+                synthetic=is_synthetic or self.rehearsal,
                 is_valid_measurement=True,
                 received_timestamp=ts,
                 frame_sha256=verified["sha256"],
@@ -401,7 +403,7 @@ class TSW1Verifier:
                 ts_dropout=False,
                 ts_id_mismatch=False,
                 accepted=True,
-                synthetic=is_synthetic,
+                synthetic=is_synthetic or self.rehearsal,
                 timestamp=ts,
             )
             return VerificationResult(
@@ -422,7 +424,7 @@ class TSW1Verifier:
                 gain_mohm_per_mw=int(verified["gain_mohm_per_mw"]),
                 tau_ms=int(verified["tau_ms"]),
                 flags=flags,
-                synthetic=is_synthetic,
+                synthetic=is_synthetic or self.rehearsal,
                 authentication_status="AUTHENTICATED",
                 frame_sha256=verified["sha256"],
                 frame_db_id=frame_id,
@@ -458,7 +460,7 @@ class TSW1Verifier:
                 boot_id=None,
                 seq=None,
                 challenge_id=None,
-                synthetic=is_synthetic,
+                synthetic=is_synthetic or self.rehearsal,
                 auth_status="REJECTED",
                 category=PROTOCOL_FAILURE,
                 reason=str(exc),

@@ -1,0 +1,11 @@
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+OK
+PASS: ThermoSeal portable fault-detection unit tests
+RESULT: PASS (0 failure(s), 665 rows)
+PASS: proposed alarm policy dry run (host/synthetic)
+synthetic first-boot capture demand=1, detector latch=0, LED1 demand=1 after clear
+PASS: native C build, portable fault detector, proposed alarm policy + Secure wiring, nine synthetic windows, feature and fault checks, wire agreement, UART framing, C RFC 4231 HMAC, CMSE gateway bounds, C1/B1 isolation harness, invalid input, restart freshness and reboot ordering.
+Saved synthetic evidence to preflight-recovery
