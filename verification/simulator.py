@@ -17,15 +17,9 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from .config import THERMOSEAL_ROOT, get_default_user_cache_dir
-from .protocol import HEADER, PAIR, PUBLIC_FIXTURE_KEY
+from .protocol import HEADER, PUBLIC_FIXTURE_KEY
 
 
-TS_PROBE = 1
-TS_POOR_FIT = 2
-TS_DRIFT = 4
-TS_DROPOUT = 8
-TS_ID_MISMATCH = 16
-TS_UNENROLLED = 32
 TS_SYNTHETIC = 64
 
 BUILD_VERSION = "tsw1-c11-O2-v1"
@@ -337,7 +331,7 @@ class TSW1Simulator:
         enrollment: Optional[Tuple[Tuple[float, float, float], Tuple[float, float, float], float]] = None,
         key: Optional[bytes] = None,
     ) -> bytes:
-        """Analyze samples via C ts_analyze() (or fallback), encode TSW1 payload, and HMAC sign."""
+        """Analyze samples via C ts_analyze(), encode TSW1 payload, and HMAC sign."""
         with self._lock:
             if self._closed:
                 raise RuntimeError("TSW1Simulator is closed")
@@ -346,28 +340,18 @@ class TSW1Simulator:
             if not 4 <= count <= 128:
                 raise ValueError(f"TSW1 analysis requires 4..128 samples, got {count}")
 
-            if self._lib is not None:
-                payload = self._analyze_and_encode_c(
-                    device=device,
-                    boot=boot,
-                    seq=seq,
-                    challenge=challenge,
-                    pairs=pairs,
-                    interval_us=interval_us,
-                    synthetic=synthetic,
-                    enrollment=enrollment,
-                )
-            else:
-                payload = self._analyze_and_encode_py(
-                    device=device,
-                    boot=boot,
-                    seq=seq,
-                    challenge=challenge,
-                    pairs=pairs,
-                    interval_us=interval_us,
-                    synthetic=synthetic,
-                    enrollment=enrollment,
-                )
+            if not self.uses_c_firmware:
+                raise SimulatorBuildError("Signed simulation requires the native firmware library. Install GCC or Clang.")
+            payload = self._analyze_and_encode_c(
+                device=device,
+                boot=boot,
+                seq=seq,
+                challenge=challenge,
+                pairs=pairs,
+                interval_us=interval_us,
+                synthetic=synthetic,
+                enrollment=enrollment,
+            )
 
             tag = hmac.digest(signing_key, payload, "sha256")
             return payload + tag
@@ -490,97 +474,3 @@ class TSW1Simulator:
         if encoded_len == 0:
             raise ValueError("C ts_encode failed")
         return bytes(buf[:encoded_len])
-
-    @staticmethod
-    def _analyze_and_encode_py(
-        *,
-        device: int,
-        boot: int,
-        seq: int,
-        challenge: int,
-        pairs: Sequence[Tuple[int, int]],
-        interval_us: int,
-        synthetic: bool,
-        enrollment: Optional[Tuple[Tuple[float, float, float], Tuple[float, float, float], float]],
-    ) -> bytes:
-        """Pure-Python fallback mirroring firmware/window.c ts_analyze() + ts_encode()."""
-        flags = (TS_SYNTHETIC if synthetic else 0) | TS_PROBE | TS_UNENROLLED | TS_POOR_FIT
-        base_mohm = gain_mohm = tau_ms = 0
-        r_list: List[float] = []
-        p_list: List[float] = []
-        dropout = False
-        for drv, adc in pairs:
-            if adc == 0 or drv > 4095 or adc >= drv:
-                flags |= TS_DROPOUT
-                dropout = True
-                break
-            r = 10000.0 * adc / (drv - adc)
-            v = adc * 3.3 / 4095.0
-            p = 1000.0 * v * v / r
-            r_list.append(r)
-            p_list.append(p)
-
-        if not dropout:
-            dt = interval_us / 1_000_000.0
-            best = float("inf")
-            best_base = best_gain = best_tau = excursion = 0.0
-            for k in range(33):
-                tau = dt * (2.0 ** (k / 4.0 - 1.0))
-                alpha = -math.expm1(-dt / tau)
-                x = mean_x = mean_y = xx = xy = yy = xmax = 0.0
-                for i, (r_val, p_val) in enumerate(zip(r_list, p_list)):
-                    dx = x - mean_x
-                    dy = r_val - mean_y
-                    mean_x += dx / (i + 1)
-                    mean_y += dy / (i + 1)
-                    xx += dx * (x - mean_x)
-                    xy += dx * (r_val - mean_y)
-                    yy += dy * (r_val - mean_y)
-                    xmax = max(xmax, x)
-                    x += alpha * (p_val - x)
-                if xx <= 0 or xy >= 0:
-                    continue
-                gain = -xy / xx
-                rms = math.sqrt(max(0.0, yy + gain * xy) / len(pairs))
-                if rms < best:
-                    best = rms
-                    best_gain = gain
-                    best_base = mean_y + gain * mean_x
-                    best_tau = tau
-                    excursion = gain * xmax
-            if (
-                best <= 12.0
-                and excursion >= 12.0
-                and best_base > 0
-                and best_gain > 0
-                and best_tau > 0
-                and max(best_base, best_gain, best_tau) <= 4294967.0
-            ):
-                base_mohm = int(best_base * 1000.0 + 0.5)
-                gain_mohm = int(best_gain * 1000.0 + 0.5)
-                tau_ms = int(best_tau * 1000.0 + 0.5)
-                flags &= ~TS_POOR_FIT
-                if enrollment is not None:
-                    center, spread, dist_lim = enrollment
-                    feats = (base_mohm / 1000.0, gain_mohm / 1000.0, tau_ms / 1000.0)
-                    dist2 = sum(((f - c) / s) ** 2 for f, c, s in zip(feats, center, spread))
-                    flags &= ~TS_UNENROLLED
-                    if dist2 > dist_lim * dist_lim:
-                        flags |= TS_ID_MISMATCH
-
-        header = HEADER.pack(
-            b"TSW1",
-            1,
-            flags,
-            len(pairs),
-            int(device),
-            int(boot),
-            int(seq),
-            int(challenge),
-            int(interval_us),
-            base_mohm,
-            gain_mohm,
-            tau_ms,
-        )
-        body = b"".join(PAIR.pack(int(d), int(a)) for d, a in pairs)
-        return header + body

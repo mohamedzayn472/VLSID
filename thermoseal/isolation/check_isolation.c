@@ -122,6 +122,13 @@ int main(void) {
     *sec_canary = 0x13572468u;
     ts_iso_ops c1_ops = {sim_probe_read32, sim_probe_write32, sim_nsc_copy_frame, host_log_line};
     ts_iso_summary c1_sum = {0};
+    ts_iso_targets missing_target = targets;
+    missing_target.adc_reg_addr = 0;
+    ts_iso_ops missing_operation = c1_ops;
+    missing_operation.probe_read32 = NULL;
+    assert(!ts_iso_run_case(TS_ISO_ADC_WRITE, &missing_target, &c1_ops, 1).blocked);
+    assert(!ts_iso_run_case(TS_ISO_KEY_READ, &targets, &missing_operation, 1).blocked);
+    assert(!ts_iso_run_all(&missing_target, &c1_ops, 1, &c1_sum));
     assert(ts_iso_run_all(&targets, &c1_ops, 1, &c1_sum) == 1);
     assert(c1_sum.total == TS_ISO_CASE_COUNT && c1_sum.blocked_count == TS_ISO_CASE_COUNT);
     assert(sim_periph_regs[0] == 0u && *sec_canary == 0x13572468u);

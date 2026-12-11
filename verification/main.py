@@ -196,7 +196,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--interval", type=float, default=0.02, help="Trial interval seconds")
     parser.add_argument("--analyze", action="store_true", help="Run Pilot Gate evaluation")
     parser.add_argument("--include-synthetic", action="store_true", help="Include TS_SYNTHETIC frames in Pilot Gate analysis")
-    parser.add_argument("--run-id", help="Filter by run_id")
+    parser.add_argument("--run-id", help="Capture run ID or analysis filter")
+    parser.add_argument("--sensor-id", help="Labeled physical sensor ID")
+    parser.add_argument("--socket-id", help="Capture socket ID")
+    parser.add_argument("--session-id", help="Capture session ID")
+    parser.add_argument("--reseat-id", help="Capture reseat ID")
     parser.add_argument("--socket", help="Filter by socket_id")
     parser.add_argument("--export-report", help="Export Pilot Gate Markdown report to path")
     parser.add_argument("--seed", type=int, default=8200, help="Random seed for simulation")
@@ -206,6 +210,12 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Optional[list[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    if args.device is not None and not 0 <= args.device <= 0xFFFFFFFF:
+        parser.error("--device must be an unsigned 32-bit integer")
+    if (args.receive_file or args.receive_stdin or (args.port and not args.gui)) and args.device is None:
+        parser.error("--device is required for COM, file and stdin verification")
+    if args.board and (args.demo or args.run_trials):
+        parser.error("Board mode supports capture and verification")
 
     sec_cfg = SecurityConfig(
         synthetic_mode=not args.board,
@@ -215,6 +225,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         security=sec_cfg,
         protocol=ProtocolConfig(),
         serial=SerialConfig(port=args.port or "", baud_rate=args.baud),
+        expected_device=args.device,
     )
     if args.db:
         config.paths.db_path = Path(args.db)
@@ -259,15 +270,22 @@ def main(argv: Optional[list[str]] = None) -> int:
         )
         receiver = SerialFrameReceiver(verifier, serial_config=config.serial, protocol_config=config.protocol)
 
+        context = VerificationContext(
+            run_id=args.run_id or "UNASSIGNED", sensor_id=args.sensor_id,
+            socket_id=args.socket_id or "UNKNOWN", session_id=args.session_id or "SESSION-1",
+            reseat_id=args.reseat_id or "RESEAT-0",
+        )
         if args.receive_file:
-            stats = receiver.receive_from_file(args.receive_file, expected_device=args.device)
+            stats = receiver.receive_from_file(
+                args.receive_file, expected_device=args.device, context=context,
+            )
             print("File ingestion stats:", stats)
         elif args.receive_stdin:
-            stats = receiver.receive_from_stdin(expected_device=args.device)
+            stats = receiver.receive_from_stdin(expected_device=args.device, context=context)
             print("Stdin ingestion stats:", stats)
         elif args.port:
             stats = receiver.receive_from_serial(
-                port=args.port, baud_rate=args.baud, expected_device=args.device
+                port=args.port, baud_rate=args.baud, expected_device=args.device, context=context
             )
             print("Serial ingestion stats:", stats)
 

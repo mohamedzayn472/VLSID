@@ -42,7 +42,7 @@ proposed Secure LED1 state.
 | 2 | Missing samples and recovery | Exactly one timeout at 2000 ms age; latch set and held through the episode; next sample rearms timeout but keeps latch; a second episode gives a second timeout and a second alarm event. | `missing_samples_and_recovery` |
 | 3 | Steady temperature | No stuck while idle (no excitation); stuck at the 15 s excitation threshold; latch held after excitation release. | `steady_temperature` |
 | 4 | Range fault and warning | Range-high latches; a rate warning while latched leaves the latch and alarm-event count intact; operator clear after a clean run; a warning while clear does not alarm. | `range_fault_and_warning` |
-| 5 | Fresh and duplicate TSW1 fixtures | `normal` and `jitter` accepted once, rejected on replay; `different_unit` accepted with `identity_mismatch`; `recovery` accepted with `drift`. Verdicts are in a separate CSV. | `tsw1_fixture_verdicts.csv` |
+| 5 | Fresh and duplicate TSW1 fixtures | `normal` and `jitter` accepted once, rejected on replay; `different_unit` accepted with `identity_mismatch`; `recovery` accepted with `drift`. The unenrolled fixture also authenticates once and is rejected on replay. | `tsw1_fixture_verdicts.csv` |
 | 6 | Rate warning during recovery | A warning-bearing sample is recorded, resets the recovery counter to zero, leaves the latch set, and causes a clear request to be denied. A later clean run permits the clear. | `rate_warning_during_recovery` |
 | 7 | Intermittent warning | Three distinct rate episodes inside the window raise `INTERMITTENT`, reported as a warning with no latch. Per-category status rows state RATE / DRIFT / INTERMITTENT. | `intermittent_warning` |
 | 8 | Warning while clear | Warning recorded; latch stays clear; drift reported DISABLED. | `warning_while_clear` |
@@ -134,6 +134,7 @@ normal,ecf8958bcc905625a316afd60e14a9b2acafb81f7855f23f1b2de566ae93dbea,ACCEPT,p
 jitter,038c947f6508c81ecb1fe37065d33dfb2d1cce1ba9bd61977b2e12f3835b5cad,ACCEPT,probe|synthetic,2,REJECT,stale boot or sequence
 different_unit,b6bccffdd0ffca7590e38b72a0f576aea3dbe75e46f6d17819f6e04bb9a9e1c5,ACCEPT,probe|identity_mismatch|synthetic,6,REJECT,stale boot or sequence
 recovery,e3f2bf0a6bb48163a67070a4d530a982c374dfdd3ebfae4ad88120349a0d70db,ACCEPT,probe|drift|synthetic,9,REJECT,stale boot or sequence
+unenrolled,8e44b99a3ddb0adecebcdd91e6997742b2b17540064f93fbc733486b11b67389,ACCEPT,probe|unenrolled|synthetic,1,REJECT,stale boot or sequence
 ```
 
 The authentication verdict (`ACCEPT`/`REJECT`, freshness) is recorded **in its
@@ -146,7 +147,7 @@ in this dry run.
 `alarm_policy_result: PASS`, `tsw1_verifier_result: PASS`,
 `alarm_policy_rows: 665`, `alarm_policy_key_events: 45`, `alarm_policy_failures: 0`,
 `warning_categories: {rate: DETECTED, drift: DISABLED, intermittent: DETECTED}`,
-`pause_arrival_test: PASS`, `working_tree_dirty: true`.
+`pause_arrival_test: PASS`, `working_tree_dirty: false`.
 
 ---
 
@@ -165,7 +166,7 @@ in this dry run.
 ## 5. Cortex-M33 / CMSE build of the proposed modules
 
 ```sh
-ARM=D:/Renesas/toolchains/gcc_arm/arm-gnu-toolchain-13.2.Rel1-mingw-w64-i686-arm-none-eabi/bin/arm-none-eabi-gcc.exe
+ARM=arm-none-eabi-gcc
 "$ARM" -mcpu=cortex-m33 -mthumb -mfloat-abi=soft -std=c11 -O2 -Wall -Wextra \
        -Werror -mcmse -I thermoseal/firmware \
        -c thermoseal/firmware/fault_detection.c   -o fd.o

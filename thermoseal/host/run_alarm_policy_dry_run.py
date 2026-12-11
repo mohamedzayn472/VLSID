@@ -145,8 +145,6 @@ def _tsw1_verdicts(log: list[str], db: Path) -> list[dict]:
             log.append(f"TSW1 {name}: first attempt ACCEPT "
                        f"(sequence={report['sequence']}, flags={'|'.join(report['flags'])})")
         except ValueError as exc:
-            if name == "unenrolled" and "unenrolled" not in report["flags"]:
-                raise AssertionError("expected first-boot unenrolled flag")
             record.update(first_attempt="REJECT", second_error="")
             log.append(f"TSW1 {name}: first attempt REJECT ({exc})")
         try:

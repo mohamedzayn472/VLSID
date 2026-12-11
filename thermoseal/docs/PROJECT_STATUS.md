@@ -6,7 +6,7 @@
 
 | Track | Last evidenced result | Next action / owner |
 | --- | --- | --- |
-| Role F: target firmware | H.2 Gate 6 and H.3 passed. The H-017 diagnostic passed 1,500/1,500 paired exports at 20 ms on hardware. | F: support the buffered run, resolve #8 storage allocation, then integrate and requalify acquisition, signing and alarm behavior. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) |
+| Role F: target firmware | H.2 Gate 6 and H.3 passed. The H-017 diagnostic passed 1,500/1,500 paired exports at 20 ms on hardware. | F: support the buffered run, resolve #8 storage allocation, then qualify the offline-integrated demo on hardware. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) |
 | Role F: workspace and reproduction | Item 6 reproducible in isolation; H.2 deployment and validation builds reproducible in isolation. Live e² studio integration is **pending**, not delivered by this documentation change. | F: reconcile patches and build settings in an isolated copy first. Review backup/restore and versioned build inputs before any live application. |
 | Role H: analog fixture | Standalone observations reported for 7–9 December. The buffered H-017 bench sheet and revision 2 wiring are ready. | H: confirm MCP6002 installation, measure actual VREF and both buffer outputs at 1200/3200, and return the original buffered capture. [#3](https://github.com/mohamedzayn472/VLSID/issues/3) |
 | Role V: PC verification and study | Repeatable frozen TSW1 preflights and five receiver/verifier/pilot tests passed on host/synthetic data. | V + F: capture a real signed SCI0 window, demonstrate fresh/duplicate verdicts, enroll from accepted windows, then score separate held-out windows. [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
@@ -71,6 +71,7 @@ Paths below are artifact IDs or filenames relative to the owner’s **local vali
 | H.2 owner run card | `f08-10h2-hw-prep-20261209-1120/F08-10H2-RUN-CARD.md`, plus `ADDRESS-COMPATIBILITY-MATRIX.md` |
 | H.2 Gates 1–3 | `f08-10h2-gate1-20261209-1126/GATE1-REPORT.md`; `f08-10h2-gate2-20261209-1132/GATE2-REPORT.md`; `f08-10h2-gate3-20261209-1135/GATE3-REPORT.md` |
 | H.2 Gates 4–5 | `f08-10h2-gate4-20261209-1140/GATE4-REPORT.md`; `f08-10h2-gate5-20261209-1150/GATE5-REPORT.md`, `gate5-run.log`, `gate5-decode.txt` and both aborted precheck logs |
+| H.2 Gate 6 | `f08-10h2-gate6-20261209-1500/gate6-run.log` and the acceptance report in the same local archive |
 | H.3 closeout | `f08-10h3-phase2d-run-20261209-2045/PHASE2D-REPORT.md` and `h3-stack-eval.txt`. Earlier phase IDs are in the [qualification record](role_f_qualification.md). |
 | H-017 board-only PASS | [Build identity, verified results and artifact SHA-256](h017-first-fixed-resistor-capture/BOARD_ONLY_RESULT.md). |
 

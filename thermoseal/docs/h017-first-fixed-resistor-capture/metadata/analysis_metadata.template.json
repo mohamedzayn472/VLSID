@@ -17,8 +17,8 @@
     "timing_tolerance_fraction": 0.1
   },
   "adc_configuration": {
-    "excitation_channel_pin_header": "MCP6002 A output to P000 / AN000 (A0; FPB J6 pin 1)",
-    "midpoint_channel_pin_header": "MCP6002 B output to P001 / AN001 (A1; FPB J6 pin 2)",
+    "excitation_channel_pin_header": "MCP6002 A output to P000 / AN000 (A0; BGK J6 pin 1)",
+    "midpoint_channel_pin_header": "MCP6002 B output to P001 / AN001 (A1; BGK J6 pin 2)",
     "conversion_order": [
       "AN000",
       "AN001"

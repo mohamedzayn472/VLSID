@@ -26,7 +26,7 @@ Start with the [current checkpoint and resume guide](thermoseal/docs/PROJECT_STA
 | F · Mohamed Zayn Ismail | [role/f-firmware](https://github.com/mohamedzayn472/VLSID/tree/role/f-firmware) | Reproducible build handoff, memory budget and integration order for authentication, detection and UART. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) |
 | H · Rohan Kishore P | [role/h-hardware](https://github.com/mohamedzayn472/VLSID/tree/role/h-hardware) | Parts status, sourced socket diagram and blank bench worksheet. Record quantities and measurements on receipt. [#3](https://github.com/mohamedzayn472/VLSID/issues/3) |
 | V · Shathish K | [role/v-verification](https://github.com/mohamedzayn472/VLSID/tree/role/v-verification) | Host verification record, enrollment worksheet, pilot rehearsal and fresh/duplicate verdicts. [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
-| D · Aswin Annamalai M | [role/d-evidence](https://github.com/mohamedzayn472/VLSID/tree/role/d-evidence) | Trace claims to evidence, prepare Monday’s run sheet and record outstanding organizer decisions. [#5](https://github.com/mohamedzayn472/VLSID/issues/5) |
+| D · Aswin Annamalai M | [role/d-evidence](https://github.com/mohamedzayn472/VLSID/tree/role/d-evidence) | Trace claims to evidence, prepare the bench run sheet and record outstanding organizer decisions. [#5](https://github.com/mohamedzayn472/VLSID/issues/5) |
 
 ### Bench and submission milestones
 

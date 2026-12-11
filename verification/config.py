@@ -170,6 +170,7 @@ class AppConfig:
     protocol: ProtocolConfig = field(default_factory=ProtocolConfig)
     serial: SerialConfig = field(default_factory=SerialConfig)
     trials: TrialDefaults = field(default_factory=TrialDefaults)
+    expected_device: Optional[int] = None
 
     def __post_init__(self) -> None:
         self.paths.ensure_directories()

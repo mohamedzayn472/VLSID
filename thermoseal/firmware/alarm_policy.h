@@ -21,9 +21,8 @@
  *     result must be a clean accepted sample (no critical AND no warning fault)
  *     and the stream must have delivered clear_after_samples consecutive clean
  *     accepted samples since the last critical result.
- *   - A warning-bearing sample never advances the healthy recovery counter. It
- *     is recorded, increments the warning counters, and leaves the latch and the
- *     recovery counter untouched.
+ *   - A warning-bearing sample breaks the consecutive clean-sample streak,
+ *     increments the warning counters and leaves the latch unchanged.
  *   - A timeout reported by ts_fd_tick() latches even though no new sample
  *     exists; the next valid sample rearms timeout detection, not the alarm.
  *
@@ -70,7 +69,6 @@ typedef struct {
     uint32_t latch_since_ms;
     uint32_t cleared_since_ms;
     uint8_t alarm_from_tick;      /* 1 when the latch came from a ts_fd_tick() event */
-    uint8_t clear_requested;
     uint8_t config_valid;
     uint8_t last_clean_sample;    /* most recent result was a clean accepted sample */
     uint8_t reference_supplied;   /* an independent reference has been seen */
@@ -90,7 +88,7 @@ int ts_alarm_observe(ts_alarm_state *state, const ts_fd_result *result,
 /* Request a clear. The latch actually clears only if the most recent result was
  * a clean accepted sample and the hysteresis count is satisfied; the request is
  * consumed either way so a denied request cannot linger. Returns 1 when the
- * latch is clear after this call. */
+ * latch remains set after this call. */
 int ts_alarm_request_clear(ts_alarm_state *state, uint32_t now_ms);
 
 /* Discard latch, counters and history; keeps the loaded configuration. */

@@ -173,7 +173,7 @@ class PilotVarianceAnalyzer:
             s_rows = by_sensor[sid]
             reseat_keys = sorted({(str(r["session_id"]), str(r["reseat_id"])) for r in s_rows})
             cycle_keys = sorted(
-                {(str(r["session_id"]), str(r["reseat_id"]), r["cycle_id"] or r["seq"]) for r in s_rows}
+                {(str(r["session_id"]), str(r["reseat_id"]), r["cycle_id"] if r["cycle_id"] is not None else r["seq"]) for r in s_rows}
             )
             sessions = sorted({str(r["session_id"]) for r in s_rows})
 

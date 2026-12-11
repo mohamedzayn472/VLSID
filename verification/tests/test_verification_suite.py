@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import subprocess
+import sqlite3
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
+from unittest.mock import patch
 
 from verification.config import (
     ProtocolConfig,
@@ -16,12 +19,16 @@ from verification.config import (
     get_default_user_cache_dir,
 )
 from verification.database import DatabaseManager
+from verification.export_identity import export_rows
 from verification.pilot_variance import PilotVarianceAnalyzer
 from verification.protocol import PUBLIC_FIXTURE_KEY, TSW1Protocol, TransportError
 from verification.serial_receiver import SerialFrameReceiver
 from verification.simulator import DEFAULT_PILOT_SENSORS, TSW1Simulator
 from verification.unattended_trials import TrialConfig, UnattendedTrialRunner
 from verification.verifier import (
+    AUTH_FAILURE,
+    CHALLENGE_FAILURE,
+    QUALITY_FAILURE,
     REPLAY_FAILURE,
     SECURITY_CONFIG_FAILURE,
     TSW1Verifier,
@@ -34,6 +41,113 @@ NORMAL_BIN = THERMOSEAL_ROOT / "evidence" / "synthetic" / "preflight-20261130" /
 
 class VerificationSuiteTests(unittest.TestCase):
     """Covers canonical TSW1 verification, framing, E1/E2 attacks, Pilot Gate, and CLI entry."""
+
+    def test_identity_and_challenge_are_bound_before_freshness(self) -> None:
+        raw = NORMAL_BIN.read_bytes()
+        with tempfile.TemporaryDirectory() as td, DatabaseManager(Path(td) / "trials.db") as db:
+            fresh = Path(td) / "fresh.sqlite"
+            verifier = TSW1Verifier(db, fresh)
+            self.assertEqual(verifier.verify_bytes(raw).rejection_category, SECURITY_CONFIG_FAILURE)
+            self.assertFalse(verifier.verify_bytes(raw, expected_device=2).accepted)
+            self.assertEqual(
+                verifier.verify_bytes(bytes(1) + raw[1:], expected_device=1).rejection_category,
+                AUTH_FAILURE,
+            )
+            wrong_challenge = VerificationContext(expected_challenge=42)
+            result = verifier.verify_bytes(raw, expected_device=1, context=wrong_challenge)
+            self.assertEqual(result.rejection_category, CHALLENGE_FAILURE)
+            self.assertFalse(fresh.exists())
+            self.assertTrue(verifier.verify_bytes(raw, expected_device=1).accepted)
+
+    def test_identity_rejected_rows_are_excluded_on_ingest_and_migration(self) -> None:
+        raw = NORMAL_BIN.with_name("different_unit.bin").read_bytes()
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "trials.db"
+            with DatabaseManager(path) as db:
+                verifier = TSW1Verifier(db, Path(td) / "fresh.sqlite")
+                result = verifier.verify_bytes(raw, expected_device=1)
+                self.assertEqual(result.rejection_category, QUALITY_FAILURE)
+                self.assertTrue(result.crypto_verified and result.capture_alarm)
+                self.assertFalse(db.query_frames(valid_only=True))
+            with closing(sqlite3.connect(path)) as conn, conn:
+                conn.execute("UPDATE frames SET is_valid_measurement = 1")
+                conn.execute("UPDATE schema_meta SET value = '2' WHERE key = 'schema_version'")
+            with DatabaseManager(path) as db:
+                self.assertFalse(db.query_frames(valid_only=True))
+                self.assertEqual(len(db.query_frames()), 1)
+
+    def test_schema_failure_rolls_back_legacy_rename_and_ddl(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "trials.db"
+            with closing(sqlite3.connect(path)) as conn, conn:
+                conn.execute("CREATE TABLE frames (sequence_number INTEGER)")
+                conn.execute("INSERT INTO frames VALUES (17)")
+            original = DatabaseManager._table_columns
+
+            def fail_after_ddl(db, table):
+                if table == "trial_runs":
+                    raise sqlite3.OperationalError("simulated migration failure")
+                return original(db, table)
+
+            with patch.object(DatabaseManager, "_table_columns", fail_after_ddl):
+                with self.assertRaisesRegex(sqlite3.OperationalError, "simulated migration failure"):
+                    DatabaseManager(path)
+            with closing(sqlite3.connect(path)) as conn, conn:
+                self.assertEqual(conn.execute("SELECT * FROM frames").fetchall(), [(17,)])
+                self.assertEqual(
+                    conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'").fetchall(),
+                    [("frames",)],
+                )
+
+    def test_receiver_preserves_valid_frame_before_malformed_line(self) -> None:
+        with tempfile.TemporaryDirectory() as td, DatabaseManager(Path(td) / "trials.db") as db:
+            verifier = TSW1Verifier(db, Path(td) / "fresh.sqlite")
+            receiver = SerialFrameReceiver(verifier)
+            raw = NORMAL_BIN.read_bytes()
+            chunk = verifier.protocol.encode_hex_line(raw).encode() + b"{invalid}\n"
+            results = receiver.process_bytes_chunk(bytearray(), chunk, expected_device=1)
+            self.assertEqual([r.accepted for r in results], [True, False])
+
+    def test_identity_export_keeps_origin_and_scales_features(self) -> None:
+        with tempfile.TemporaryDirectory() as td, DatabaseManager(Path(td) / "trials.db") as db:
+            verifier = TSW1Verifier(db, Path(td) / "fresh.sqlite")
+            context = VerificationContext(run_id="bench-window", sensor_id="N01", session_id="enroll-1")
+            result = verifier.verify_bytes(NORMAL_BIN.read_bytes(), expected_device=1, context=context)
+            self.assertTrue(result.accepted)
+            label = {"run_id": "bench-window", "split": "enroll", "condition": "room"}
+            with self.assertRaisesRegex(ValueError, "No authenticated board"):
+                export_rows(db, [label], "board")
+            row, = export_rows(db, [label], "synthetic")
+            self.assertEqual(row[:7], ("N01", "enroll-1", "bench-window/1/1/1",
+                                      "enroll", "synthetic", "room", "valid"))
+            self.assertEqual(row[7:], (10000.291, 401.487, 4.0))
+
+    def test_board_serial_keeps_packet_boundaries_on_a_corrupt_record(self) -> None:
+        good = NORMAL_BIN.read_bytes()
+        bad = bytes(1) + good[1:]
+        with tempfile.TemporaryDirectory() as td, DatabaseManager(Path(td) / "trials.db") as db:
+            verifier = TSW1Verifier(db, Path(td) / "fresh.sqlite", SecurityConfig(synthetic_mode=False))
+            receiver = SerialFrameReceiver(verifier)
+            records = bytearray(verifier.protocol.encode_length_prefixed(bad))
+            records.extend(verifier.protocol.encode_length_prefixed(good))
+
+            class FakeSerial:
+                in_waiting = 23
+
+                def read(self, count):
+                    result = bytes(records[:count])
+                    del records[:count]
+                    return result
+
+                def close(self):
+                    pass
+
+            with patch.object(verifier, "verify_bytes", wraps=verifier.verify_bytes) as verify:
+                receiver.receive_from_serial(
+                    "TEST", expected_device=1, serial_factory=lambda *_args, **_kw: FakeSerial(),
+                    max_idle_reads=1,
+                )
+            self.assertEqual([call.args[0] for call in verify.call_args_list], [bad, good])
 
     def test_canonical_normal_bin_verify_replay_and_fixture_key_guard(self) -> None:
         raw = NORMAL_BIN.read_bytes()

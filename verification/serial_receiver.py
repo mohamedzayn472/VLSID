@@ -6,7 +6,7 @@ import queue
 import sys
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Iterable, List, Optional, TextIO
 
@@ -207,6 +207,7 @@ class SerialFrameReceiver:
         key: Optional[bytes] = None,
         synthetic: Optional[bool] = None,
         context: Optional[VerificationContext] = None,
+        protocol: Optional[TSW1Protocol] = None,
     ) -> List[VerificationResult]:
         """Append incoming stream bytes into buffer and process all complete frames."""
         results: List[VerificationResult] = []
@@ -226,44 +227,26 @@ class SerialFrameReceiver:
 
         buffer.extend(chunk)
 
+        parser = protocol or self.protocol
         while buffer:
             try:
-                frames = self.protocol.extract_frames_from_buffer(buffer)
+                for frame_bytes, kind in parser.iter_frames_from_buffer(buffer):
+                    if kind == "empty_delimiter":
+                        results.append(self._record_transport_rejection(
+                            reason="Empty delimiter received in diagnostic mode",
+                            context=context, expected_device=expected_device, synthetic=synthetic,
+                        ))
+                    else:
+                        results.append(self.process_frame_bytes(
+                            frame_bytes, expected_device=expected_device, key=key,
+                            synthetic=synthetic, context=context,
+                        ))
             except TransportError as exc:
-                res = self._record_transport_rejection(
-                    reason=str(exc),
-                    context=context,
-                    expected_device=expected_device,
-                    synthetic=synthetic,
-                )
-                results.append(res)
-                continue
-
-            if not frames:
+                results.append(self._record_transport_rejection(
+                    reason=str(exc), context=context, expected_device=expected_device, synthetic=synthetic,
+                ))
+            else:
                 break
-
-            for frame_bytes, kind in frames:
-                if kind == "empty_delimiter":
-                    if self.protocol.config.log_empty_delimiters:
-                        results.append(
-                            self._record_transport_rejection(
-                                reason="Empty delimiter received in diagnostic mode",
-                                context=context,
-                                expected_device=expected_device,
-                                synthetic=synthetic,
-                            )
-                        )
-                    continue
-                results.append(
-                    self.process_frame_bytes(
-                        frame_bytes,
-                        expected_device=expected_device,
-                        key=key,
-                        synthetic=synthetic,
-                        context=context,
-                    )
-                )
-            break
 
         return results
 
@@ -428,6 +411,10 @@ class SerialFrameReceiver:
             last_error=None,
         )
 
+        live_origin = self.verifier.security_config.synthetic_mode if synthetic is None else synthetic
+        protocol = self.protocol
+        if not live_origin and protocol.config.transport_mode == "auto":
+            protocol = TSW1Protocol(replace(protocol.config, transport_mode="binary_length_prefixed"))
         buffer = bytearray()
         attempts = 0
         idle_reads = 0
@@ -457,6 +444,7 @@ class SerialFrameReceiver:
                                 key=key,
                                 synthetic=synthetic,
                                 context=context,
+                                protocol=protocol,
                             )
                         else:
                             idle_reads += 1

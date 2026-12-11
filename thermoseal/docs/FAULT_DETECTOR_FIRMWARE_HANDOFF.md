@@ -2,8 +2,7 @@
 
 **Status:** proposed, host-tested. **Not** flashed, **not** wired into
 `capture.c`/`gateway.c`, **not** approved by the authentication owner.
-**Revision:** PR #7 head `a26cff2` plus the handoff commit on
-`feature/fault-detector-alarm-handoff`.
+**Revision:** PR #7 head `a26cff2` and the handoff merged through PR #12.
 **Evidence:** host/synthetic only. The board run starts after the remaining parts
 arrive on 2026-12-07.
 
@@ -191,7 +190,7 @@ question and the six unresolved decisions that need the auth teammate.
 |---|---|---|
 | Existing preflight at PR #7 | `.\thermoseal\check.ps1` | PASS (all prior checks + fault-detector unit tests) |
 | Proposed policy + wiring added to preflight | `.\thermoseal\check.ps1` | PASS |
-| Policy dry run, 11 scenarios | `host/tests/test_alarm_policy.c` | PASS, 664 observations, 0 failures |
+| Policy dry run, 11 scenarios | `host/tests/test_alarm_policy.c` | PASS, 665 observations, 0 failures |
 | Secure wiring compiles, host | `-Wall -Wextra -Werror` | PASS |
 | Secure wiring compiles, Cortex-M33 CMSE | `arm-none-eabi-gcc -mcpu=cortex-m33 -mcmse` | PASS |
 | New modules cross-compile, Cortex-M33 | same | PASS (`data 0`, `bss 0` per object) |

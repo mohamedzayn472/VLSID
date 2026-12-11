@@ -33,7 +33,7 @@ All multi-byte integers are unsigned little-endian (`<`), with zero struct paddi
 | 0 | `0x01` | `TS_PROBE` | `probe` | Active excitation probe slot |
 | 1 | `0x02` | `TS_POOR_FIT` | `poor_fit` | Fit RMS exceeded limit, excursion below floor, invalid config, or dropout |
 | 2 | `0x04` | `TS_DRIFT` | `drift` | Two-sided CUSUM on `baseline` residual reached `alarm_limit` |
-| 3 | `0x08` | `TS_DROPOUT` | `dropout` | Any sample had `adc == 0`, `drive > 4095`, or `adc >= drive` |
+| 3 | `0x08` | `TS_DROPOUT` | `dropout` | A representable sample had `adc == 0` or `adc >= drive`. An out-of-range code fails encoding and the capture emits no frame. |
 | 4 | `0x10` | `TS_ID_MISMATCH` | `identity_mismatch` | Standardized Mahalanobis-diagonal distance² `> distance_limit²` |
 | 5 | `0x20` | `TS_UNENROLLED` | `unenrolled` | Enrollment verdict unavailable (no valid enrollment or fit failed) |
 | 6 | `0x40` | `TS_SYNTHETIC` | `synthetic` | Synthetic fixture origin (must be `0` for real board captures) |
@@ -75,6 +75,6 @@ All multi-byte integers are unsigned little-endian (`<`), with zero struct paddi
 ## 4. Freshness & Verifier Contract (`host/verifier.py`)
 
 1. Rejects wrong key length (`!= 32`), or `PUBLIC_FIXTURE_KEY` when `synthetic=False`.
-2. Checks total length (`76..616` bytes), verifies trailing 32-byte HMAC-SHA-256 via constant-time `hmac.compare_digest` **before** parsing or touching the database.
+2. Checks total length (`76..584` bytes), verifies trailing 32-byte HMAC-SHA-256 via constant-time `hmac.compare_digest` **before** parsing or touching the database.
 3. Validates `magic == b"TSW1"`, `version == 1`, reserved flag bit `7 == 0`, `1 <= n <= 128`, `dt > 0`, `unit == device`, `bool(flags & 64) == synthetic`, exact payload length `40 + 4*n`, and all sample codes `<= 4095`.
 4. Opens an immediate SQLite transaction (`BEGIN IMMEDIATE`), compares `(boot, seq)` lexicographically against stored `(boot, seq)` for `(device, synthetic)`, rejects `(boot, seq) <= previous` (`stale boot or sequence`) without modifying the DB, and commits `(boot, seq)` only on acceptance.

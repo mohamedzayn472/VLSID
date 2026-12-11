@@ -115,22 +115,12 @@ int ts_alarm_observe(ts_alarm_state *s, const ts_fd_result *r, uint32_t now_ms)
     /* A missing-sample episode means the "consecutive samples" premise is gone. */
     if ((r->fault_flags & TS_FD_FAULT_TIMEOUT) != 0u) s->healthy_run = 0u;
 
-    if (s->clear_requested && s->latch == TS_ALARM_LATCHED && clean_sample &&
-        s->healthy_run >= s->config.clear_after_samples) {
-        s->latch = TS_ALARM_CLEAR;
-        s->cause = 0u;
-        s->cleared_since_ms = now_ms;
-        s->clear_requested = 0u;
-        s->alarm_from_tick = 0u;
-    }
-
     return (s->latch == TS_ALARM_LATCHED) ? 1 : 0;
 }
 
 int ts_alarm_request_clear(ts_alarm_state *s, uint32_t now_ms)
 {
     if (s == NULL || !s->config_valid) return 0;
-    s->clear_requested = 1u;
 
     /* The caller is asking now; judge against the most recent result. A denied
      * request is consumed so a stale request cannot fire later. */
@@ -140,10 +130,7 @@ int ts_alarm_request_clear(ts_alarm_state *s, uint32_t now_ms)
         s->latch = TS_ALARM_CLEAR;
         s->cause = 0u;
         s->cleared_since_ms = now_ms;
-        s->clear_requested = 0u;
         s->alarm_from_tick = 0u;
-    } else {
-        s->clear_requested = 0u;
     }
     return (s->latch == TS_ALARM_LATCHED) ? 1 : 0;
 }

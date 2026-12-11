@@ -27,7 +27,7 @@ The isolated pair reports firmware revision `h017-diag-20261210-isolated`. The S
 
 ## Evidence location
 
-Original files are in the team handoff package `H017-teammate-handoff-rev2.zip`, archived under `h017-timing-checkout-20261210-182929` with capture prefix `board-only_fixture-disconnected_20261210-182929`. Role F holds the raw files and code images.
+Original files are in the local team handoff package `H017-teammate-handoff-rev2.zip`, archived under `h017-timing-checkout-20261210-182929` with capture prefix `board-only_fixture-disconnected_20261210-182929`. Role F holds the raw files and code images.
 
 - UART log SHA-256 `F07C459BCD2CD4B329EBC46832BD9B7283C5E81DECFBB5D4726E80CEEE704017`.
 - Capture CSV SHA-256 `84D08E112A898AB4E7CA5DD8FBF82282EDC61468D6887D8931C5A39E380A2E37`.

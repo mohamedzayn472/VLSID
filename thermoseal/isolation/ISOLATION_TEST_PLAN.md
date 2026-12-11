@@ -11,7 +11,7 @@
 `.\thermoseal\check.ps1` compiles and executes `check_isolation.c` automatically. To run it standalone from workspace root (`VLSID`):
 
 ```powershell
-$env:PATH = "C:\msys64\ucrt64\bin;" + $env:PATH
+# Add the installed native GCC bin directory to PATH before running the host check.
 gcc -std=c11 -O2 -Wall -Wextra -Werror thermoseal/firmware/window.c thermoseal/firmware/capture.c thermoseal/firmware/hmac_sha256.c thermoseal/firmware/gateway.c thermoseal/isolation/isolation_test.c thermoseal/isolation/check_isolation.c -lm -o $env:TEMP\check_isolation.exe
 & $env:TEMP\check_isolation.exe
 ```

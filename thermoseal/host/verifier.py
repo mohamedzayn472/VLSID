@@ -13,7 +13,13 @@ PUBLIC_FIXTURE_KEY = bytes(range(32))
 FLAGS = ("probe", "poor_fit", "drift", "dropout", "identity_mismatch", "unenrolled", "synthetic")
 
 
-def verify(frame, key, device, database, *, synthetic=False):
+class StaleFrameError(ValueError):
+    def __init__(self, previous):
+        super().__init__("stale boot or sequence")
+        self.previous = previous
+
+
+def verify(frame, key, device, database, *, synthetic=False, expected_challenge=None):
     if len(key) != 32 or (not synthetic and key == PUBLIC_FIXTURE_KEY):
         raise ValueError("use a dedicated 32-byte key for this capture origin")
     if not HEADER.size + PAIR.size + 32 <= len(frame) <= HEADER.size + 128 * PAIR.size + 32:
@@ -32,6 +38,9 @@ def verify(frame, key, device, database, *, synthetic=False):
     if any(max(pair) > 4095 for pair in samples):
         raise ValueError("sample outside 12-bit range")
 
+    if expected_challenge is not None and challenge != expected_challenge:
+        raise ValueError(f"Challenge mismatch: expected {expected_challenge}, got {challenge}")
+
     # Serialize the freshness decision and its update across verifier processes.
     db = sqlite3.connect(database, timeout=10)
     try:
@@ -44,7 +53,7 @@ def verify(frame, key, device, database, *, synthetic=False):
                                 (unit, synthetic))
             previous = cursor.fetchone()
             if previous is not None and (boot, seq) <= previous:
-                raise ValueError("stale boot or sequence")
+                raise StaleFrameError(previous)
             db.execute("INSERT OR REPLACE INTO freshness VALUES (?,?,?,?)",
                        (unit, synthetic, boot, seq))
     finally:

@@ -2,7 +2,7 @@
 
 **Target:** `R7FA6E2BB3CFM` (Arm Cortex-M33 with TrustZone) on `BGK-RA6E2` (`QC-BEKITPOC2Z`)  
 **Scope:** Defensive partition review, Non-secure Callable (NSC) boundary validation, cryptographic hygiene, and current evaluation status (`C1`, `B1–B3`, `E1–E4`).  
-**Evidence as of 3 December.** The paired development build and selected board-only checkpoints are recorded in the [project review](docs/project_review_2026-12-03.md). The resource table tracks the integrated product and its remaining checks.
+**Evidence as of 11 December.** The paired builds and selected board-only checkpoints are recorded in the [project status](docs/PROJECT_STATUS.md). The resource table tracks the integrated product and its remaining checks.
 
 ---
 
@@ -41,7 +41,7 @@ Verified natively under `gcc -std=c11 -O2 -Wall -Wextra -Werror` via `host/check
 
 | ID | Description | Current Evidence Basis | Remaining Gap |
 | --- | --- | --- | --- |
-| **C1** | TrustZone-owned analog path & isolation | Host gateway checks and selected archived board observations (F04/F07/F08) | Full product resource conformance and matched B1 comparison |
+| **C1** | TrustZone-owned analog path & isolation | Host gateway checks and selected board isolation at H.2 Gate 4 (F-10H2-G4-20261209) | Full product resource conformance and matched B1 comparison |
 | **C2** | Shared thermal signature for identity & drift | Portable C `ts_analyze()` + synthetic 8-unit/CUSUM runs (`controls-v1`) | Real NTC pilot & held-out physical sessions on `BGK-RA6E2` |
 | **C3** | Repeatability, FAR/FRR, lot coverage | Synthetic pipeline check only (`controls-v1`; `identity.py` tests) | Physical NTC part/lot inventory, reseating, two-temperature study |
 | **B1** | No-TrustZone vs ThermoSeal isolation | Flat and paired development ELFs exist. Matched B1/C1 comparison pending | Paired target builds & benign conformance test on board |

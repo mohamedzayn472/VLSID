@@ -31,7 +31,7 @@ static void emit_log(const ts_iso_ops *ops, ts_iso_case id, int expect_protected
              (int)id,
              ts_iso_case_name(id),
              expect_protected ? "C1_TZ" : "B1_FLAT",
-             r->blocked ? "BLOCKED" : "UNBLOCKED",
+             !r->ran ? "NOT_RUN" : r->blocked ? "BLOCKED" : "UNBLOCKED",
              (int)r->gw_status,
              detail ? detail : "");
     ops->log_line(line);
@@ -42,11 +42,12 @@ static ts_iso_result run_write_probe(ts_iso_case id, uintptr_t addr,
                                      const ts_iso_ops *ops,
                                      int expect_protected) {
     (void)t;
-    ts_iso_result r = {.id = id, .ran = 1, .blocked = 1, .gw_status = TS_GW_OK};
+    ts_iso_result r = {.id = id, .gw_status = TS_GW_OK};
     if (!addr || !ops->probe_write32) {
         emit_log(ops, id, expect_protected, &r, "missing_probe");
         return r;
     }
+    r.ran = 1;
     int ok = ops->probe_write32(addr, 0xA5A55A5Au);
     r.blocked = (ok == 0);
     emit_log(ops, id, expect_protected, &r, ok ? "write_succeeded" : "write_blocked");
@@ -118,17 +119,17 @@ static ts_iso_result run_nsc_probe(ts_iso_case id, const ts_iso_targets *t,
 
 ts_iso_result ts_iso_run_case(ts_iso_case id, const ts_iso_targets *t,
                               const ts_iso_ops *ops, int expect_protected) {
-    ts_iso_result r = {.id = id, .ran = 0, .blocked = 1, .gw_status = TS_GW_OK};
+    ts_iso_result r = {.id = id, .gw_status = TS_GW_OK};
     if (!t || !ops) return r;
 
     switch (id) {
         case TS_ISO_KEY_READ: {
             uint32_t val = 0;
-            r.ran = 1;
             if (!t->secure_key_addr || !ops->probe_read32) {
                 emit_log(ops, id, expect_protected, &r, "missing_probe");
                 return r;
             }
+            r.ran = 1;
             int ok = ops->probe_read32(t->secure_key_addr, &val);
             r.marker_matched = (ok != 0 && val == t->expected_dummy_marker);
             /* Treat fault (ok == 0) OR TrustZone RAZ/WI (val == 0 for nonzero marker) as blocked. */

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
 
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 
 class DatabaseManager:
@@ -32,7 +32,11 @@ class DatabaseManager:
         with self._lock:
             self._conn.execute("PRAGMA journal_mode=WAL;")
             self._conn.execute("PRAGMA foreign_keys=ON;")
-        self.initialize_and_migrate()
+        try:
+            self.initialize_and_migrate()
+        except Exception:
+            self._conn.close()
+            raise
 
     def _begin_immediate(self) -> None:
         if self._conn.in_transaction:
@@ -52,28 +56,24 @@ class DatabaseManager:
         return {str(r[1]) for r in rows}
 
     def initialize_and_migrate(self) -> None:
-        """Create required v2 tables and safely migrate any legacy v1 tables."""
+        """Create the current schema and apply migrations in one transaction."""
         with self._lock:
             self._begin_immediate()
             try:
                 # Detect legacy v1 schema (e.g., frames with sequence_number or rejects without run_id)
                 frames_cols = self._table_columns("frames")
                 if frames_cols and "frame_id" not in frames_cols:
-                    self._conn.execute("DROP TABLE IF EXISTS frames_legacy_v1")
                     self._conn.execute("ALTER TABLE frames RENAME TO frames_legacy_v1")
 
                 rejects_cols = self._table_columns("rejects")
                 if rejects_cols and "run_id" not in rejects_cols:
-                    self._conn.execute("DROP TABLE IF EXISTS rejects_legacy_v1")
                     self._conn.execute("ALTER TABLE rejects RENAME TO rejects_legacy_v1")
 
                 counters_cols = self._table_columns("counters")
                 if counters_cols and "event_type" not in counters_cols:
-                    self._conn.execute("DROP TABLE IF EXISTS counters_legacy_v1")
                     self._conn.execute("ALTER TABLE counters RENAME TO counters_legacy_v1")
 
-                self._conn.executescript(
-                    """
+                ddl = """
                     CREATE TABLE IF NOT EXISTS schema_meta (
                         key TEXT PRIMARY KEY,
                         value TEXT NOT NULL
@@ -190,12 +190,23 @@ class DatabaseManager:
                         completed_at TEXT
                     );
                     """
-                )
+                for statement in ddl.split(";"):
+                    if statement.strip():
+                        self._conn.execute(statement)
                 # Ensure trial_runs has boot_id if migrated from v1
                 tr_cols = self._table_columns("trial_runs")
                 if "boot_id" not in tr_cols:
                     self._conn.execute(
                         "ALTER TABLE trial_runs ADD COLUMN boot_id INTEGER NOT NULL DEFAULT 1"
+                    )
+                old_version = self._conn.execute(
+                    "SELECT value FROM schema_meta WHERE key = 'schema_version'"
+                ).fetchone()
+                if old_version is None or int(old_version[0]) < 3:
+                    self._conn.execute(
+                        "UPDATE frames SET is_valid_measurement = 0 "
+                        "WHERE is_valid_measurement = 1 "
+                        "AND instr(',' || flags || ',', ',identity_mismatch,') > 0"
                     )
                 self._conn.execute(
                     "INSERT OR REPLACE INTO schema_meta (key, value) VALUES ('schema_version', ?)",

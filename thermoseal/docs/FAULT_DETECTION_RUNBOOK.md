@@ -21,7 +21,7 @@ is not delivered; it only fills the `shutil.which("gcc")` slot. With it on PATH:
 passes end to end, including the fault-detector unit tests, the proposed alarm
 policy dry run and the Secure-wiring compile check. Without a host compiler,
 `check.ps1` still runs the Python identity tests and then stops at the C11
-compiler probe. Use `host/run_supported_checks.py` for the no-compiler subset.
+compiler probe. Run `python -B thermoseal/host/check_identity.py` for the standalone identity checks.
 
 ## 1. Run the complete host preflight
 
@@ -42,7 +42,7 @@ Expected tail of the log:
 
 ```
 PASS: ThermoSeal portable fault-detection unit tests
-RESULT: PASS (0 failure(s), 664 rows)
+RESULT: PASS (0 failure(s), 665 rows)
 PASS: proposed alarm policy dry run (host/synthetic)
 PASS: native C build, portable fault detector, proposed alarm policy + Secure wiring, ...
 ```
@@ -72,7 +72,7 @@ gcc -std=c11 -O2 -Wall -Wextra -Werror -I thermoseal/firmware \
 ./alarm-policy-check --csv      # pure CSV on stdout; summary goes to stderr
 ```
 
-Expected: `RESULT: PASS (0 failure(s), 664 rows)` and
+Expected: `RESULT: PASS (0 failure(s), 665 rows)` and
 `PASS: proposed alarm policy dry run (host/synthetic)`.
 
 With `--csv`, stdout is exactly one header plus one row per observation, so the
@@ -91,19 +91,19 @@ and the build log. All three CSVs are validated with `csv.DictReader` before the
 script exits; a validation failure fails the run. See
 `docs/ALARM_POLICY_DRY_RUN.md`.
 
-## 2c. Run the logic-model checks (no C compiler needed)
+## 2c. Archived logic-model checks
 
 ```powershell
 py -B .\thermoseal\host\analysis\logic_model_regression.py --output .\thermoseal\evidence\synthetic_fault_detection\logic_model_local
 py -B .\thermoseal\host\analysis\logic_model_scenarios.py --labeled .\thermoseal\evidence\synthetic_fault_detection\host_run_20261201\labeled_scenarios.csv --recorded-metrics .\thermoseal\evidence\synthetic_fault_detection\host_run_20261201\scenario_metrics.csv --output .\thermoseal\evidence\synthetic_fault_detection\logic_model_local
 ```
 
-Both exit non-zero on failure. These validate algorithmic intent only.
+The analysis scripts and recorded inputs above belong to the local handoff archive. These checks validate algorithmic intent.
 
 ## 2d. Cross-compile for Cortex-M33 (including the new proposed modules)
 
 ```sh
-ARM=D:/Renesas/toolchains/gcc_arm/arm-gnu-toolchain-13.2.Rel1-mingw-w64-i686-arm-none-eabi/bin/arm-none-eabi-gcc.exe
+ARM=arm-none-eabi-gcc
 for f in fault_detection alarm_policy fault_monitor; do
   "$ARM" -mcpu=cortex-m33 -mthumb -mfloat-abi=soft -std=c11 -O2 \
          -Wall -Wextra -Werror -mcmse -I thermoseal/firmware \
@@ -113,7 +113,7 @@ done
 
 Expected: exit 0 for all three, `data 0`, `bss 0`, no `malloc`/`free` symbols.
 
-## 3. Generate simulation CSVs and plots
+## 3. Generate simulation CSVs and plots from the local handoff archive
 
 ```powershell
 py -m pip install matplotlib
@@ -125,7 +125,7 @@ labelled `synthetic`.
 
 ## 3a. The virtual sensor simulator (no C compiler needed)
 
-`host/simulation/virtual_sensor.py` is a deterministic temperature-sensor
+The archived `host/simulation/virtual_sensor.py` is a deterministic temperature-sensor
 simulator (fixed seeds, no wall clock).
 
 ```powershell

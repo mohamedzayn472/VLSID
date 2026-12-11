@@ -14,7 +14,7 @@ import binascii
 import importlib.util
 import struct
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Iterator, List, Optional, Tuple
 
 from .config import THERMOSEAL_ROOT, ProtocolConfig
 
@@ -112,32 +112,32 @@ class TSW1Protocol:
         return self._decode_base64(text)
 
     def extract_frames_from_buffer(self, buffer: bytearray) -> List[Tuple[bytes, str]]:
-        """Extract all complete binary/text-line frames from a mutable byte buffer.
+        """Return all complete records from the buffer."""
+        return list(self.iter_frames_from_buffer(buffer))
 
-        Returns list of (raw_frame_bytes, transport_kind) tuples.
-        Raises TransportError on invalid frame length or malformed line encoding after
-        consuming the bad record from the buffer so stream recovery can continue.
-        """
-        extracted: List[Tuple[bytes, str]] = []
+    def iter_frames_from_buffer(self, buffer: bytearray) -> Iterator[Tuple[bytes, str]]:
+        """Yield complete frames before reporting a later transport error."""
         prefix_len = self.config.length_prefix_bytes
         prefix_fmt = "<H" if prefix_len == 2 else "<I"
 
         while buffer:
             if len(buffer) > self.config.max_frame_bytes * 16:
-                raise TransportError(
-                    f"Receive buffer exceeded safety limit ({len(buffer)} bytes)"
-                )
+                size = len(buffer)
+                buffer.clear()
+                raise TransportError(f"Receive buffer exceeded safety limit ({size} bytes)")
 
             mode = self.config.transport_mode
-            is_raw_tsw1 = buffer.startswith(TSW1_MAGIC)
+            is_raw_tsw1 = buffer.startswith(TSW1_MAGIC) and buffer[:8].upper() not in (
+                b"TSW1HEX:", b"TSW1B64:",
+            )
 
             # 1. Explicit or auto-detected length-prefixed binary frame
             if mode == "binary_length_prefixed":
                 if len(buffer) < prefix_len:
                     break
                 frame_len = struct.unpack_from(prefix_fmt, buffer, 0)[0]
-                if frame_len == 0 or frame_len > self.config.max_frame_bytes:
-                    del buffer[:prefix_len]
+                if not TSW1_MIN_FRAME_BYTES <= frame_len <= min(self.config.max_frame_bytes, TSW1_MAX_FRAME_BYTES):
+                    buffer.clear()
                     raise TransportError(
                         f"Invalid length-prefixed frame size: {frame_len} bytes"
                     )
@@ -145,7 +145,7 @@ class TSW1Protocol:
                     break
                 frame = bytes(buffer[prefix_len : prefix_len + frame_len])
                 del buffer[: prefix_len + frame_len]
-                extracted.append((frame, "binary_length_prefixed"))
+                yield frame, "binary_length_prefixed"
                 continue
 
             if mode == "auto" and not is_raw_tsw1 and len(buffer) >= prefix_len + 4:
@@ -159,7 +159,7 @@ class TSW1Protocol:
                         break
                     frame = bytes(buffer[prefix_len : prefix_len + candidate_len])
                     del buffer[: prefix_len + candidate_len]
-                    extracted.append((frame, "binary_length_prefixed"))
+                    yield frame, "binary_length_prefixed"
                     continue
 
             # 2. Unprefixed raw binary TSW1 stream (header at offset 0 -> length = 72 + 4*count)
@@ -173,13 +173,13 @@ class TSW1Protocol:
                     take = min(len(buffer), HEADER.size)
                     bad = bytes(buffer[:take])
                     del buffer[:take]
-                    extracted.append((bad, "binary_raw_corrupt"))
+                    yield bad, "binary_raw_corrupt"
                     continue
                 if len(buffer) < expected_len:
                     break
                 frame = bytes(buffer[:expected_len])
                 del buffer[:expected_len]
-                extracted.append((frame, "binary_raw"))
+                yield frame, "binary_raw"
                 continue
 
             # 3. Line-delimited hex / base64 transport
@@ -198,12 +198,10 @@ class TSW1Protocol:
             line_text = line_bytes.decode(self.config.encoding, errors="replace").strip("\r\n ")
             if not line_text:
                 if self.config.log_empty_delimiters:
-                    extracted.append((b"", "empty_delimiter"))
+                    yield b"", "empty_delimiter"
                 continue
             frame = self.decode_line_transport(line_text)
-            extracted.append((frame, "line_transport"))
-
-        return extracted
+            yield frame, "line_transport"
 
     @staticmethod
     def _decode_hex(text: str) -> bytes:

@@ -120,6 +120,18 @@ Decision rule:
 
 ## Key Management & Board Integration (BGK-RA6E2 USB VCOM / SCI0)
 
+Pin the expected device in the GUI Device ID field or pass `--device` for COM, file and stdin intake. Record `--run-id`, `--sensor-id`, `--socket-id`, `--session-id` and `--reseat-id` for physical captures. The equivalent fields are in the Serial Monitor. Board serial defaults to length-prefixed binary. The monitor presents tag verification, measurement verdict and the alarm derived from signed capture flags. The Secure LED can also be held on by its local detector latch.
+
+The synthetic replay counter is a PC verifier check using an identical signed packet. Physical recorded-response E2 has a separate run register and remains pending.
+
+For the identity feature CSV, prepare a label file with `run_id,split,condition`. Use `enroll` or `test` for the split and assign each session to one split. Export the authenticated records from a single origin.
+
+```powershell
+python -m verification.export_identity --db $captureDb --labels $labelsCsv --output $identityCsv
+```
+
+The exporter creates a new file, keeps each window traceable to its device, boot and sequence, and converts the three milli-unit fields for `thermoseal/host/identity.py`. Signed quality failures stay in the export as invalid windows. Use `--origin synthetic` for a synthetic dataset. The synthetic signer uses the native firmware library, so simulation requires GCC or Clang.
+
 - **Real-board mode (`--board`)** strictly blocks `PUBLIC_FIXTURE_KEY` (`0x00..0x1f`) and requires a 32-byte key via `--key-file` or `THERMOSEAL_DEVICE_KEY_HEX`. Secret keys are never logged or stored in SQLite.
 - **`TS_SYNTHETIC` frames** are excluded from real Pilot Gate decisions unless `--include-synthetic` is explicitly supplied.
 - Per `thermoseal/BOARD_HANDOFF.md`, MCU `SCI0` (`P411`/`P410`) bridges through J-Link OB to **USB Virtual COM (`J8`)** at `115200` baud:

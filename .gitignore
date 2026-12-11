@@ -29,6 +29,19 @@ __pycache__/
 /workspace/
 /backup/
 /.phase3-review-*/
+/evidence/
+/host_tests/
+/presentation-model/
+/ThermoSeal-Concepts/
+/ThermoSeal-Pipe-Monitor/
+/ThermoSeal-Sample-Dock/
+/ThermoSeal-Transit-Case/
+/ThermoSeal-*.blend*
+/ThermoSeal-Exact-Auth-*.zip
+/verification/F08_*/
+/verification/database/
+/verification/exports/
+/verification/reports/
 
 # Regenerable local test and editor state
 .pytest_cache/

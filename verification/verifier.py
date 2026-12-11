@@ -90,6 +90,19 @@ class VerificationResult:
     unenrolled: bool = False
     is_valid_measurement: bool = False
 
+    @property
+    def crypto_verified(self) -> bool:
+        return self.authentication_status.startswith("AUTHENTICATED") or self.rejection_category in (
+            REPLAY_FAILURE, FRESHNESS_FAILURE,
+        )
+
+    @property
+    def capture_alarm(self) -> Optional[bool]:
+        """Alarm derived from authenticated capture flags; the board latch is independent."""
+        if self.authentication_status != "AUTHENTICATED":
+            return None
+        return any((self.poor_fit, self.dropout, self.id_mismatch, self.drift, self.unenrolled))
+
 
 class TSW1Verifier:
     """Wraps thermoseal/host/verifier.verify() with key safety, categories, and SQLite logging."""
@@ -127,15 +140,11 @@ class TSW1Verifier:
         frame_sha256 = hashlib.sha256(raw_bytes).hexdigest() if raw_bytes else ""
         raw_ref = f"sha256:{frame_sha256}" if frame_sha256 else "empty"
 
-        # Peek only minimal header metadata for tagged error attribution if frame fails early
-        peek_dev, peek_boot, peek_seq, peek_chal = self._peek_header_ids(raw_bytes)
-        target_device = expected_device if expected_device is not None else peek_dev
+        target_device = expected_device
         sensor_label = ctx.sensor_id or (
             f"DEV-{target_device}" if target_device is not None else "UNKNOWN"
         )
-        trial_label = ctx.trial_id or (
-            f"{ctx.event_type}-{peek_seq}" if peek_seq is not None else "UNTRACKED"
-        )
+        trial_label = ctx.trial_id or "UNTRACKED"
 
         # 1. Key resolution & security config validation (never logs secret key material)
         sec_cfg = SecurityConfig(
@@ -153,9 +162,9 @@ class TSW1Verifier:
                 device_id=target_device,
                 sensor_id=sensor_label,
                 trial_id=trial_label,
-                boot_id=peek_boot,
-                seq=peek_seq,
-                challenge_id=peek_chal,
+                boot_id=None,
+                seq=None,
+                challenge_id=None,
                 synthetic=is_synthetic,
                 auth_status="REJECTED",
                 category=SECURITY_CONFIG_FAILURE,
@@ -164,7 +173,7 @@ class TSW1Verifier:
                 raw_ref=raw_ref,
             )
 
-        if target_device is None:
+        if type(target_device) is not int or not 0 <= target_device <= 0xFFFFFFFF:
             return self._persist_rejection(
                 ts=ts,
                 ctx=ctx,
@@ -176,18 +185,13 @@ class TSW1Verifier:
                 challenge_id=None,
                 synthetic=is_synthetic,
                 auth_status="REJECTED",
-                category=PROTOCOL_FAILURE,
-                reason="Frame too short to determine device ID",
+                category=SECURITY_CONFIG_FAILURE,
+                reason="An explicit expected 32-bit device ID is required",
                 frame_sha256=frame_sha256,
                 raw_ref=raw_ref,
             )
 
         with self._lock:
-            # Snapshot prior freshness state so we can distinguish replay vs rollback and
-            # avoid committing freshness if an explicit expected_challenge check fails.
-            prev_freshness = self._read_freshness_row(target_device, is_synthetic)
-            already_seen_digest = bool(frame_sha256) and self.db.has_frame_sha256(frame_sha256)
-
             try:
                 verified = canonical_verify(
                     raw_bytes,
@@ -195,11 +199,19 @@ class TSW1Verifier:
                     target_device,
                     self.freshness_db_path,
                     synthetic=is_synthetic,
+                    expected_challenge=ctx.expected_challenge,
                 )
             except ValueError as exc:
+                message = str(exc)
+                challenge_failed = message.startswith("Challenge mismatch:")
+                prev_freshness = getattr(exc, "previous", None)
+                authenticated = challenge_failed or prev_freshness is not None
+                _, peek_boot, peek_seq, peek_chal = (
+                    self._peek_header_ids(raw_bytes) if authenticated else (None, None, None, None)
+                )
                 category = self._classify_canonical_error(
                     str(exc),
-                    already_seen_digest=already_seen_digest,
+                    already_seen_digest=prev_freshness is not None and self.db.has_frame_sha256(frame_sha256),
                     prev_freshness=prev_freshness,
                     peek_boot=peek_boot,
                     peek_seq=peek_seq,
@@ -214,40 +226,14 @@ class TSW1Verifier:
                     seq=peek_seq,
                     challenge_id=peek_chal,
                     synthetic=is_synthetic,
-                    auth_status="REJECTED",
+                    auth_status="AUTHENTICATED_CHALLENGE_MISMATCH" if challenge_failed else "REJECTED",
                     category=category,
                     reason=str(exc),
                     frame_sha256=frame_sha256,
                     raw_ref=raw_ref,
                 )
 
-            # Explicit challenge matching check when caller issued a challenge
-            if (
-                ctx.expected_challenge is not None
-                and int(verified["challenge"]) != int(ctx.expected_challenge)
-            ):
-                # Restore previous freshness state so an unaccepted challenge mismatch
-                # does not advance the persisted freshness high-water mark.
-                self._restore_freshness_row(target_device, is_synthetic, prev_freshness)
-                return self._persist_rejection(
-                    ts=ts,
-                    ctx=ctx,
-                    device_id=int(verified["device"]),
-                    sensor_id=sensor_label,
-                    trial_id=trial_label,
-                    boot_id=int(verified["boot"]),
-                    seq=int(verified["sequence"]),
-                    challenge_id=int(verified["challenge"]),
-                    synthetic=is_synthetic,
-                    auth_status="AUTHENTICATED_CHALLENGE_MISMATCH",
-                    category=CHALLENGE_FAILURE,
-                    reason=(
-                        f"Challenge mismatch: expected {ctx.expected_challenge}, "
-                        f"got {verified['challenge']}"
-                    ),
-                    frame_sha256=frame_sha256,
-                    raw_ref=raw_ref,
-                )
+            trial_label = ctx.trial_id or f"{ctx.event_type}-{verified['sequence']}"
 
             flags = list(verified["flags"])
             poor_fit = "poor_fit" in flags
@@ -258,7 +244,7 @@ class TSW1Verifier:
 
             # Cryptographically authenticated frame. Now evaluate measurement quality/identity flags:
             quality_rejected = poor_fit or dropout or id_mismatch
-            is_valid_measurement = not (poor_fit or dropout)
+            is_valid_measurement = not quality_rejected
 
             if quality_rejected:
                 reason_flags = [f for f in ("poor_fit", "dropout", "identity_mismatch") if f in flags]
@@ -354,7 +340,7 @@ class TSW1Verifier:
                     id_mismatch=id_mismatch,
                     drift=drift,
                     unenrolled=unenrolled,
-                    is_valid_measurement=False,
+                    is_valid_measurement=is_valid_measurement,
                 )
 
             frame_id = self.db.insert_frame_record(
@@ -574,6 +560,8 @@ class TSW1Verifier:
         msg = message.lower()
         if "dedicated 32-byte key" in msg:
             return SECURITY_CONFIG_FAILURE
+        if msg.startswith("challenge mismatch:"):
+            return CHALLENGE_FAILURE
         if "tag mismatch" in msg:
             return AUTH_FAILURE
         if "stale boot or sequence" in msg:
@@ -602,29 +590,6 @@ class TSW1Verifier:
                 (int(device), int(bool(synthetic))),
             ).fetchone()
             return (int(row[0]), int(row[1])) if row else None
-        finally:
-            conn.close()
-
-    def _restore_freshness_row(
-        self,
-        device: int,
-        synthetic: bool,
-        prev: Optional[tuple[int, int]],
-    ) -> None:
-        conn = sqlite3.connect(str(self.freshness_db_path), timeout=10, isolation_level=None)
-        try:
-            conn.execute("BEGIN IMMEDIATE")
-            if prev is None:
-                conn.execute(
-                    "DELETE FROM freshness WHERE device=? AND synthetic=?",
-                    (int(device), int(bool(synthetic))),
-                )
-            else:
-                conn.execute(
-                    "INSERT OR REPLACE INTO freshness (device, synthetic, boot, seq) VALUES (?,?,?,?)",
-                    (int(device), int(bool(synthetic)), prev[0], prev[1]),
-                )
-            conn.execute("COMMIT")
         finally:
             conn.close()
 

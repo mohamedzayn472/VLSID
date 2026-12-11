@@ -1,6 +1,6 @@
 # VLSID submission coverage plan: video, report and evidence
 
-Working release plan, 2026-12-09. This is not evidence that a pending test passed, and it does not modify the target checkpoint. The [original proposal](../../VLSID_Report.pdf), [execution plan](../../ThermoSeal_Execution_Plan.md), [current checkpoint](PROJECT_STATUS.md), [claims register](../templates/claims.csv) and [run register](../templates/runs.csv) are the sources of truth. Keep the registered submission title/author order on START; describe the actual prototype platform as Renesas RA6E2 / Arm Cortex-M33 TrustZone.
+Working release plan, 2026-12-11. H-017 passed its fixture-disconnected checkout. The buffered control and live authenticated NTC demo remain pending. The [original proposal](../../VLSID_Report.pdf), [execution plan](../../ThermoSeal_Execution_Plan.md), [current checkpoint](PROJECT_STATUS.md), [claims register](../templates/claims.csv) and [run register](../templates/runs.csv) are the sources of truth. Keep the registered submission title/author order on START; describe the actual prototype platform as Renesas RA6E2 / Arm Cortex-M33 TrustZone.
 
 ## What the submission should prove
 

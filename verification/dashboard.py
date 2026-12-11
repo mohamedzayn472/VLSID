@@ -44,9 +44,9 @@ class VDashboardApp:
             security_config=self.config.security,
             protocol=self.protocol,
         )
-        self.simulator = TSW1Simulator(
-            key=self.config.security.resolve_key_bytes() if self.config.security.synthetic_mode else None,
-            cache_dir=self.config.paths.cache_dir,
+        self.simulator = (
+            TSW1Simulator(key=self.config.security.resolve_key_bytes(), cache_dir=self.config.paths.cache_dir)
+            if self.config.security.synthetic_mode else None
         )
         self.analyzer = PilotVarianceAnalyzer(self.db)
 
@@ -105,13 +105,15 @@ class VDashboardApp:
 
         self.notebook.add(self.tab_dashboard, text="Dashboard")
         self.notebook.add(self.tab_serial, text="Serial Monitor")
-        self.notebook.add(self.tab_trials, text="E1/E2 Attack Trials")
+        if self.simulator is not None:
+            self.notebook.add(self.tab_trials, text="Synthetic Trials")
         self.notebook.add(self.tab_database, text="Database")
         self.notebook.add(self.tab_analysis, text="Pilot Gate & Variance")
 
         self._build_dashboard_tab()
         self._build_serial_tab()
-        self._build_trials_tab()
+        if self.simulator is not None:
+            self._build_trials_tab()
         self._build_database_tab()
         self._build_analysis_tab()
 
@@ -148,6 +150,7 @@ class VDashboardApp:
             quick,
             text="Simulate 3-Sensor × 20-Cycle Pilot Gate Dataset (TSW1)",
             command=self._quick_generate_pilot_dataset,
+            state=tk.NORMAL if self.simulator is not None else tk.DISABLED,
         ).pack(side=tk.LEFT, padx=(0, 8))
         ttk.Button(quick, text="Refresh All Views", command=self._refresh_all_views).pack(side=tk.LEFT)
 
@@ -165,7 +168,7 @@ class VDashboardApp:
         row1.pack(fill=tk.X, pady=(0, 6))
 
         ttk.Label(row1, text="COM Port:").pack(side=tk.LEFT)
-        self.port_var = tk.StringVar()
+        self.port_var = tk.StringVar(value=self.config.serial.port)
         self.port_combo = ttk.Combobox(row1, textvariable=self.port_var, width=16)
         self.port_combo.pack(side=tk.LEFT, padx=(4, 6))
         ttk.Button(row1, text="Refresh", command=self._refresh_ports).pack(side=tk.LEFT, padx=(0, 12))
@@ -180,6 +183,11 @@ class VDashboardApp:
             state="readonly",
         ).pack(side=tk.LEFT, padx=(4, 12))
 
+        ttk.Label(row1, text="Device ID").pack(side=tk.LEFT)
+        device = self.config.expected_device
+        self.device_var = tk.StringVar(value="" if device is None else str(device))
+        ttk.Entry(row1, width=11, textvariable=self.device_var).pack(side=tk.LEFT, padx=(4, 8))
+
         ttk.Button(row1, text="Connect COM", command=self._connect_serial).pack(side=tk.LEFT, padx=(0, 6))
         ttk.Button(row1, text="Disconnect", command=self._disconnect_serial).pack(side=tk.LEFT, padx=(0, 12))
 
@@ -188,10 +196,25 @@ class VDashboardApp:
 
         row2 = ttk.Frame(ctrl)
         row2.pack(fill=tk.X)
-        ttk.Label(row2, text="Simulated TSW1 Input:").pack(side=tk.LEFT, padx=(0, 8))
+        ttk.Label(row2, text="TSW1 capture").pack(side=tk.LEFT, padx=(0, 8))
         ttk.Button(row2, text="Verify .bin / Hex File...", command=self._replay_tsw1_file).pack(side=tk.LEFT, padx=(0, 6))
-        ttk.Button(row2, text="Inject Signed + Bad HMAC + Replay Test Burst", command=self._inject_test_burst).pack(side=tk.LEFT, padx=(0, 6))
+        ttk.Button(
+            row2, text="Check Synthetic Verifier Fixtures", command=self._inject_test_burst,
+            state=tk.NORMAL if self.simulator is not None else tk.DISABLED,
+        ).pack(side=tk.LEFT, padx=(0, 6))
         ttk.Button(row2, text="Clear Monitor", command=self._clear_serial_monitor).pack(side=tk.RIGHT)
+
+        metadata = ttk.Frame(ctrl)
+        metadata.pack(fill=tk.X, pady=(6, 0))
+        self.capture_metadata = {}
+        for field, label in (
+            ("run_id", "Run"), ("sensor_id", "Sensor"), ("socket_id", "Socket"),
+            ("session_id", "Session"), ("reseat_id", "Reseat"),
+        ):
+            value = tk.StringVar()
+            self.capture_metadata[field] = value
+            ttk.Label(metadata, text=label).pack(side=tk.LEFT)
+            ttk.Entry(metadata, width=12, textvariable=value).pack(side=tk.LEFT, padx=(4, 8))
 
         mon_box = ttk.LabelFrame(self.tab_serial, text="Live TSW1 Verification Log", padding=8)
         mon_box.pack(fill=tk.BOTH, expand=True)
@@ -336,7 +359,7 @@ class VDashboardApp:
         self.an_socket_var = tk.StringVar(value="ALL")
         self.an_sock_a_var = tk.StringVar(value="")
         self.an_sock_b_var = tk.StringVar(value="")
-        self.an_include_synthetic_var = tk.BooleanVar(value=True)
+        self.an_include_synthetic_var = tk.BooleanVar(value=self.config.security.synthetic_mode)
 
         ttk.Label(ctrl, text="Run ID:").pack(side=tk.LEFT)
         self.an_run_combo = ttk.Combobox(ctrl, textvariable=self.an_run_var, width=20, state="readonly")
@@ -442,7 +465,9 @@ class VDashboardApp:
                 f"reason={res.rejection_reason}\n"
             )
             tag = "rejected"
-        self.serial_log.insert(tk.END, line, tag)
+        alarm = "unknown" if res.capture_alarm is None else ("active" if res.capture_alarm else "clear")
+        details = f"  tag verified={res.crypto_verified}, signed capture alarm={alarm}\n"
+        self.serial_log.insert(tk.END, line.rstrip("\n") + details, tag)
         line_count = int(self.serial_log.index("end-1c").split(".")[0])
         if line_count > 500:
             self.serial_log.delete("1.0", f"{line_count - 500}.0")
@@ -494,13 +519,27 @@ class VDashboardApp:
         self._refresh_filter_options()
         self._refresh_database_tables()
 
+    def _capture_input(self) -> tuple[int, VerificationContext]:
+        device = int(self.device_var.get())
+        if not 0 <= device <= 0xFFFFFFFF:
+            raise ValueError("Device ID must be an unsigned 32-bit integer")
+        metadata = {field: value.get().strip() for field, value in self.capture_metadata.items()}
+        return device, VerificationContext(**{field: value for field, value in metadata.items() if value})
+
     def _connect_serial(self) -> None:
         port = self.port_var.get().strip()
         if not port:
             messagebox.showwarning("No COM Port", "Select or enter a COM port, or use Simulated TSW1 Input.")
             return
+        try:
+            device, context = self._capture_input()
+        except ValueError:
+            messagebox.showwarning("Device ID required", "Enter the expected unsigned 32-bit device ID.")
+            return
         baud = int(self.baud_var.get())
-        self.receiver.start_serial_background(port=port, baud_rate=baud)
+        self.receiver.start_serial_background(
+            port=port, baud_rate=baud, expected_device=device, context=context,
+        )
         self._append_dashboard_log(f"Started USB VCOM receiver on {port} @ {baud}")
 
     def _disconnect_serial(self) -> None:
@@ -522,7 +561,14 @@ class VDashboardApp:
         if not path:
             return
         self._append_dashboard_log(f"Verifying TSW1 file {Path(path).name}")
-        self.receiver.start_file_background(path, delay_seconds=0.01)
+        try:
+            device, context = self._capture_input()
+        except ValueError:
+            messagebox.showwarning("Device ID required", "Enter the expected unsigned 32-bit device ID.")
+            return
+        self.receiver.start_file_background(
+            path, expected_device=device, context=context, delay_seconds=0.01,
+        )
 
     def _inject_test_burst(self) -> None:
         run_id = f"BURST-{datetime.now(timezone.utc).strftime('%H%M%S')}"
@@ -968,7 +1014,8 @@ class VDashboardApp:
             if self.trial_runner is not None:
                 self.trial_runner.stop(timeout=1.5)
             self.receiver.stop(timeout=1.5)
-            self.simulator.close(timeout=1.5)
+            if self.simulator is not None:
+                self.simulator.close(timeout=1.5)
         finally:
             self.db.close()
             self.root.destroy()
