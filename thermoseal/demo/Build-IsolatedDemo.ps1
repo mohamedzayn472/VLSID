@@ -15,6 +15,7 @@ $producer = 'C:/workspace/issue8-sensor-candidate-20261210-1025'
 $drivers = 'C:/workspace/issue8-opta-paired-20261210-1050'
 $target = 'C:/workspace/f08-10h2-correctness-20261209-1105'
 $irq = 'C:/workspace/h017-uart-irq-rebuild-20261210-160508'
+$secureFsp = 'C:/workspace/thermoseal-7e-item6-20261208/item6-e2studio-check-20261208-150913/ws/thermoseal_s'
 $out = [IO.Path]::GetFullPath($OutputDirectory).Replace('\','/')
 $tools = Join-Path $env:LOCALAPPDATA 'Programs\Renesas\RA\e2studio_v2026-07_fsp_v6.6.0\toolchains\gcc_arm\arm-gnu-toolchain-13.2.Rel1-mingw-w64-i686-arm-none-eabi\bin'
 $ascii = [Text.Encoding]::ASCII
@@ -84,6 +85,51 @@ if ($ProvisionOnly) {
     Compile 'demo_adc' ($includes + $sFlags) "$out/demo_adc.c"
     Compile 'demo_uart_frame' $nsFlags "$uartSource/uart_frame.c"
     Compile 'demo_ns' ($includes + $uartFlags + $nsFlags) "$out/demo_ns.c"
+
+    # Recompile the exact FSP startup with the execution-plan stack budget.
+    $stackCfg = Get-Content -LiteralPath "$drivers/cfg/bsp_2560/bsp_cfg.h" -Raw
+    $stackCfg = Replace-Once $stackCfg 'BSP_CFG_STACK_MAIN_BYTES (0xA00)' 'BSP_CFG_STACK_MAIN_BYTES (0x1000)'
+    [IO.File]::WriteAllText("$out/bsp_cfg.h", $stackCfg, $ascii)
+    Compile 'demo_startup' ("-I""$out"" " + $sFlags) "$secureFsp/ra/fsp/src/bsp/cmsis/Device/RENESAS/Source/startup.c"
+
+    $pins = Get-Content -LiteralPath "$stage/cfg/target/pin_data_h017.c" -Raw
+    $pins = Replace-Once $pins 'GPIO Output Low, Secure' 'GPIO Output High, Secure'
+    $pins = Replace-Once $pins 'IOPORT_CFG_PORT_OUTPUT_LOW' 'IOPORT_CFG_PORT_OUTPUT_HIGH'
+    [IO.File]::WriteAllText("$out/demo_pin_data.c", $pins, $ascii)
+    Compile 'demo_pin_data' $sFlags "$out/demo_pin_data.c"
+
+    # Use the hardened recovery snapshot already linked by the demo.
+    $fault = Get-Content -LiteralPath "$target/src/secure_fault_monitor.c" -Raw
+    $fault = $fault -replace '\r\n', $nl
+    $fault = Replace-Once $fault '#include "thermoseal_diag_policy.h"' ('#include "thermoseal_diag_policy.h"' + $nl + '#include "demo_fault_policy.h"')
+    $fault = Replace-Once $fault '(0U != (fault->sfsr & (1U << 3)))' 'demo_secure_fault_status(fault->sfsr)'
+    $fault = Replace-Once $fault '(0U != (g_fault_record.sfsr & (1U << 3)))' '(demo_secure_fault_status(g_fault_record.sfsr))'
+    $fault = Replace-Once $fault ('    g_fault_record.magic = 0U;' + $nl + $nl + '    /* Capture hardware exception information. */') (
+        '    (void)R_IOPORT_PinWrite(&g_ioport_ctrl, BSP_IO_PORT_01_PIN_04, BSP_IO_LEVEL_HIGH);' + $nl +
+        '    g_fault_record.magic = 0U;' + $nl + $nl + '    /* Capture hardware exception information. */')
+    $bind = '    g_retained_capture_stage =' + $nl +
+        '        (1U == thermoseal_recovery_metadata_bind_record(event_id, body.crc32)) ? 2U : 11U;'
+    $bindChecked = @'
+    if (1U != thermoseal_recovery_metadata_bind_record(event_id, body.crc32))
+    {
+        g_retained_fault_record.commit = 0U;
+        __DSB();
+        g_retained_capture_stage = 11U;
+        return;
+    }
+    g_retained_capture_stage = 2U;
+'@
+    $fault = Replace-Once $fault $bind $bindChecked
+    [IO.File]::WriteAllText("$out/demo_fault_monitor.c", $fault, $ascii)
+    Compile 'demo_fault_monitor' ($includes + $sFlags) "$out/demo_fault_monitor.c"
+
+    $warm = (Get-Content -LiteralPath "$target/src/hal_warmstart.c" -Raw) -replace '\r\n', $nl
+    $startup = 'void R_BSP_WarmStart (bsp_warm_start_event_t event)'
+    $warm = Replace-Once $warm $startup ('#include "demo_reset_prepare.inc"' + $nl + $nl + $startup)
+    $pinsReady = '        /* Configure pins. */'
+    $warm = Replace-Once $warm $pinsReady ('        demo_prepare_next_reset();' + $nl + $nl + $pinsReady)
+    [IO.File]::WriteAllText("$out/demo_warmstart.c", $warm, $ascii)
+    Compile 'demo_warmstart' ($includes + $sFlags) "$out/demo_warmstart.c"
     }
 
     # Reuse the qualified BSP and peripherals. The demo entry owns signing
@@ -98,6 +144,12 @@ if ($ProvisionOnly) {
     $sLink = Replace-Once $sLink """$target/build/deploy-1536-run1/hal_entry.o""" $sEntry
     $sLink = Replace-Once $sLink """$drivers/build/sensor_opta_hw_glue.o""" ''
     $sLink = Replace-Once $sLink """$base/h017_secure_acq.o""" $sAdc
+    if (!$ProvisionOnly) {
+        $sLink = Replace-Once $sLink """$drivers/build/msp-2560/startup.o""" """$out/demo_startup.o"""
+        $sLink = Replace-Once $sLink """$stage/build/s/pin_data_h017.o""" """$out/demo_pin_data.o"""
+        $sLink = Replace-Once $sLink """$target/build/deploy-1536-run1/secure_fault_monitor.o""" """$out/demo_fault_monitor.o"""
+        $sLink = Replace-Once $sLink """$target/build/deploy-1536-run1/hal_warmstart.o""" """$out/demo_warmstart.o"""
+    }
     foreach ($name in 'fault_log_append.o','fault_log_flash_ra.o','secure_journal_flash_ra.o','secure_journal_storage.o','secure_recovery_auth_provider.o','secure_recovery_consume.o') {
         $matches = @($sLink.Split([char]10) | Where-Object { $_.EndsWith('/' + $name + '"') })
         if ($matches.Count -ne 1) { throw "Unexpected link input count for $name." }

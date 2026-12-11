@@ -15,14 +15,14 @@ Stop here if the package is incomplete or a check fails. Use the [H‑017 bench 
 
 Start with a passive uncached J-Link preflight using the established bench setup. Record the installed H‑017 pair, option words and TrustZone monitor reads. Archive the current Code Flash windows and a restricted 4 KiB Data Flash snapshot. Review the occupied fault records and recovery journal and confirm no pending fault depends on retained state. Before loading the demo, check the four signer blocks at `0x08000E00–0x08000EFF`. Stop for F's review if any contain data, since programming tools may reset and run the new image. Preserve the verified H‑017 package for rollback. Stop on a short read, unexpected halt, unexpected image or partition.
 
-The offline unenrolled candidate is in `C:\workspace\thermoseal-demo-offline-20261211-095623\final`, source commit `0c7698e`. For this exact pair, compare size and SHA‑256 before programming.
+The latest offline unenrolled candidate is built through the [isolated e² studio project](E2STUDIO.md). Use its `latest-build.txt` to locate the IDE outputs. Their binaries matched the standalone build. For this exact pair, compare size and SHA‑256 before programming.
 
-- Secure at `0x00000000`, 32,768 bytes, `thermoseal_demo_s_code_only.bin`, `84C54BC0C04C40229051F2F78A6C254BE4642B6ADC76BF2752E738ECA158D478`.
+- Secure at `0x00000000`, 32,768 bytes, `thermoseal_demo_s_code_only.bin`, `AED074634FA043E40A882B7FFC888E5A667E5B058A442F6731F44E94B3256E93`.
 - Non-Secure at `0x00008000`, 2,908 bytes, `thermoseal_demo_ns.bin`, `5EC22D6C8C082B3385648CA353993DC8FE0D9B57DCCEBCBFC6A466D1073A7CB9`.
 
 - [ ] With the fixture disconnected, load code only using the verified J-Link programming method configured for these two images. Use the matching symbol files for every address. Follow the existing bench instructions for uncached readback and probe close.
 - [ ] Compare both images byte-for-byte in a fresh passive session and verify the option words and protected Data Flash. The passing H‑017 checkout had Non-Secure code from `0x00008000`, NSC from `0x00007C00`, and Non-Secure SRAM from `0x20002000`. The 4 KiB Data Flash region is Secure.
-- [ ] Boot the pair and check `g_demo_gateway_version = 0x00010000`. Blank signer storage should give `g_demo_startup_status = 1`, `g_demo_store_status = -3` and LED1 on. If storage already holds records, have F review them before proceeding. The demo may reserve a boot counter on startup when given valid key and boot slots.
+- [ ] Boot the pair and check `g_demo_gateway_version = 0x00010000`. Blank signer storage should give `g_demo_startup_status = 1`, `g_demo_store_status = -3` and LED1 on. If storage already holds records, have F review them before proceeding. The demo may reserve a boot counter on startup when given valid key and boot slots. Record `g_demo_reset_prepare_status` and the saved reset evidence on cold, software and external resets as described in the [IDE build notes](E2STUDIO.md#bench-checks-still-due).
 
 ## 3. Provision the signer once
 
@@ -70,7 +70,7 @@ if ($count -ne 458 -or $packet[0] -ne 0xC8 -or $packet[1] -ne 0x01 -or
 [IO.File]::WriteAllBytes($frame, [byte[]]$packet[2..457])
 ```
 
-1. When the receiver says ready, write a new nonzero 32-bit `g_demo_challenge`, then set `g_demo_trigger = 1` once. Use the symbols from the loaded pair. Bring-up addresses for `0c7698e` are `0x2000270C` (challenge), `0x20002708` (trigger), and `0x20002700` (status). Let the core run for the full probe (~48 s). Avoid halting it during sampling. Require terminal `g_demo_last_status = 0` and exactly 458 UART bytes. If possible, inspect `g_h017.meta` after the run for 2,400 scheduled and emitted pairs and zero incomplete scans, overruns and DAC write failures.
+1. When the receiver says ready, write a new nonzero 32-bit `g_demo_challenge`, then set `g_demo_trigger = 1` once. Use the symbols from the loaded pair. Bring-up addresses for this exact pair are `0x2000270C` (challenge), `0x20002708` (trigger), and `0x20002700` (status). Let the core run for the full probe (~48 s). Avoid halting it during sampling. Require terminal `g_demo_last_status = 0` and exactly 458 UART bytes. If possible, inspect `g_h017.meta` after the run for 2,400 scheduled and emitted pairs and zero incomplete scans, overruns and DAC write failures.
 2. In the other console, verify the saved 456-byte **body**. Here `$frame` is the saved `.tsw1` path, `$db` is the protected persistent freshness database path for this deployment, `$device` is the provisioned integer device ID and `$keyFile` is the protected 32-byte key path. Keep these variables set for subsequent runs. Run this exact command a second time using the same file and database.
 
    ```powershell

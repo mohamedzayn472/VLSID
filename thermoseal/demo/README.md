@@ -8,6 +8,8 @@ Secure LED1 on P104 combines the existing capture alarm and a detector latch. An
 
 ## Offline build and checks
 
+Use the [isolated e² studio project](E2STUDIO.md) to build the pair from the IDE or from its headless command line.
+
 Run the following from the repository root on the bench PC. The build uses the preserved H‑017 project and Option A signing objects under `C:/workspace` with the pinned Renesas FSP 6.6.0 and Arm GCC 13.2.1 toolchain. The tests use native MinGW GCC and Python 3.
 
 ```powershell

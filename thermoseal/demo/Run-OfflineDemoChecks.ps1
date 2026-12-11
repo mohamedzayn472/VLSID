@@ -26,6 +26,11 @@ $sources = @("$tests/demo_host.c", "$PSScriptRoot/demo_logic.c", "$firmware/alar
 & (Join-Path $CompilerBin 'gcc.exe') @flags @sources -o "$out/demo_host.exe" -lm
 if ($LASTEXITCODE) { throw 'Host compilation failed.' }
 
+& (Join-Path $CompilerBin 'gcc.exe') @flags "$tests/demo_startup_host.c" -o "$out/demo_startup_host.exe"
+if ($LASTEXITCODE) { throw 'Host startup-policy compilation failed.' }
+& "$out/demo_startup_host.exe"
+if ($LASTEXITCODE) { throw 'Host startup-policy checks failed.' }
+
 $key = "$out/offline-test.key"
 python -c "from pathlib import Path; import os, sys; Path(sys.argv[1]).write_bytes(os.urandom(32))" $key
 if ($LASTEXITCODE) { throw 'Could not create the disposable test key.' }
