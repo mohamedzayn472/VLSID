@@ -49,3 +49,10 @@ __pycache__/
 .venv/
 *.swp
 *.swo
+
+# Local board sessions and Blender autosaves
+*.blend[0-9]*
+JLinkLog*.log
+*.dmp
+/ThermoSeal-Pipe-Rev04/
+/ThermoSeal-Pipe-Rev04.zip

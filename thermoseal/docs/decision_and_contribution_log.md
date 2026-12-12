@@ -1,5 +1,7 @@
 # ThermoSeal Decision, Contribution & AI-Assistance Log
 
+**12 December update.** Codex assisted with isolated Smart Configurator integration, receiver and alarm regression fixes, offline checks and the Rev04 print model. The board holds the H-017 diagnostic. H and F own the next buffered run. [Results and open checks](PROJECT_STATUS.md)
+
 **11 December update.** Role F completed H.3 and then passed the H-017 board-only acquisition checkout. Role H owns the next [buffered control](H017_BENCH.md). [Current tracker](PROJECT_STATUS.md)
 
 **3 December historical entry.** F holds the board. Remaining analog components are expected 7 December, following the 6 December software handoff. The roster below is current. The dated procurement and pilot decisions are historical. The [README tracker](../../README.md) and [December 3 review](project_review_2026-12-03.md) record the gates tracked at that date.

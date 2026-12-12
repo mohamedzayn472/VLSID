@@ -1,10 +1,14 @@
 # ThermoSeal · VLSID 2027 Design Contest
 
-ThermoSeal uses the **Renesas BGK-RA6E2** to study whether a thermistor’s response to a controlled heating pulse can identify the bead and reveal faults. Secure firmware is intended to drive and sample the NTC, seal each measurement window, and control the alarm. The PC checks the record’s authenticity and freshness. The physical identity claim depends on repeatable measurements from real beads. A TMP117, if used, supplies reference temperature only.
+ThermoSeal uses the **Renesas BGK-RA6E2** to study whether a thermistor’s response to a controlled heating pulse can identify the bead and reveal faults. The demo firmware drives and samples the NTC, signs each measurement window and controls LED1. The integrated path has passed offline tests. The PC checks the record’s authenticity and freshness. The physical identity claim depends on repeatable measurements from real beads. A TMP117, if used, supplies reference temperature only.
 
-## Team tracker · 11 December 2026
+## Team tracker · 12 December 2026
 
 Start with the [current checkpoint and resume guide](thermoseal/docs/PROJECT_STATUS.md). H.2 Gate 6 and H.3 closed on `deploy-1536`. The newer isolated H-017 pair passed its [board-only checkout](thermoseal/docs/h017-first-fixed-resistor-capture/BOARD_ONLY_RESULT.md) and remains installed. The [two-buffer fixed-resistor run](thermoseal/docs/H017_BENCH.md) is next. [Team issue tracker](https://github.com/mohamedzayn472/VLSID/issues/1)
+
+**Demo checkpoint.** Both managed e² studio projects regenerated and clean-built with zero errors and warnings. The offline demo passed simulated capture, signing, UART replay and alarm checks. Keep H-017 installed for the buffered run.
+
+[Demo firmware](thermoseal/demo/) · [Provisioning](thermoseal/demo/PROVISIONING.md) · [Final bench card](thermoseal/demo/BENCH_RUN_CARD.md) · [Rev04 model and print files](thermoseal/exhibit/Rev04/)
 
 **Resume the demo and E2 work:** [bench inventory, filming sequence and host-only implementation handoff](thermoseal/docs/DEMO_AND_E2_RESUME.md). Ten thermistors are team-reported in hand; lot provenance, the first signed capture, and the integrated LED1 demo remain open.
 
@@ -13,7 +17,7 @@ Start with the [current checkpoint and resume guide](thermoseal/docs/PROJECT_STA
 | Workstream | Completed and verified | Next acceptance check |
 | --- | --- | --- |
 | Board firmware and recovery (F) | H.2 and H.3 passed. The H-017 diagnostic exported 1,500/1,500 pairs at 20 ms with the fixture disconnected. | Help H verify the pinned build and collect one buffered run. Review #8 storage allocation, reconcile the isolated build with the live workspace, then requalify the integrated signer and alarm. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) |
-| Portable firmware and PC verification (V) | Two clean host preflights produced the frozen TSW1 digest; all five receiver, verifier and pilot tests passed. | Capture a real signed SCI0 window, verify freshness/replay, then perform enrollment and the held-out pilot. [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
+| Portable firmware and PC verification (V) | Two clean host preflights produced the frozen TSW1 digest; all 13 PC tests passed, including the simulator trials and serial regressions. | Capture a real signed SCI0 window, verify freshness/replay, then perform enrollment and the held-out pilot. [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
 | Measurement authentication | The recovered tested source and host logs are published for review in [PR #15](https://github.com/mohamedzayn472/VLSID/pull/15); [PR #14](https://github.com/mohamedzayn472/VLSID/pull/14) is the docs companion. | Review verifier/enrollment integration and non-overlapping target storage. Source publication is not a target integration result. [#8](https://github.com/mohamedzayn472/VLSID/issues/8) |
 | Fault detection and alarm | Portable detector/alarm-clear host rehearsal recorded 665 synthetic observations. | Reconcile the detector revision and prove the combined Secure LED1 policy on the actual fixture. [#9](https://github.com/mohamedzayn472/VLSID/issues/9) |
 | Analog fixture and sensor study (H) | Preliminary NTC observations and an earlier manual divider baseline are reported. H-017 has a two-buffer run card and individually measured 4,720 Ω / 4,740 Ω resistors. | Confirm MCP6002 installation and pin mapping, measure reference and both buffered voltages, then return one buffered capture for resistance comparison. [#3](https://github.com/mohamedzayn472/VLSID/issues/3) |
@@ -88,6 +92,7 @@ python -B .\thermoseal\host\run_synthetic_controls.py --output .\thermoseal\evid
 
 ## Progress Log
 
+- **2026-12-12.** Verified the managed demo builds, scoped alarm clearing to the active probe, fixed UART retry and capture handling, and added expected-challenge checks to the bench command. [Audit follow-up](thermoseal/docs/NEON_AUDIT_FOLLOWUP.md)
 - **2026-12-10.** Completed H.2 Gate 6 and H.3 recovery closeout. Passed one H-017 board-only capture with both images and all 11 checked regions verified afterward. Prepared the corrected two-buffer handoff for the next physical run. [Project checkpoint](thermoseal/docs/PROJECT_STATUS.md)
 
 - **2026-12-08.** Archived 7F event-1 target PASS; isolated Item 6 reproduced the accepted Secure readback using the ordered relink.

@@ -1,15 +1,25 @@
 # ThermoSeal: project checkpoint and resume guide
 
-**11 December 2026.** H.2 Gate 6 closed event 3 and H.3 qualified event 4 on `deploy-1536`. The subsequent H-017 board-only run passed on its own isolated pair. Both results are archived. The next physical checkpoint is one [buffered fixed-resistor run](H017_BENCH.md).
+**12 December 2026.** H.2 Gate 6 closed event 3 and H.3 qualified event 4 on `deploy-1536`. The subsequent H-017 board-only run passed on its own isolated pair. Both results are archived. The next physical checkpoint is one [buffered fixed-resistor run](H017_BENCH.md).
+
+## 12 December · offline demo checkpoint
+
+The isolated firmware and PC fixes are at `eda9d0f`. Both managed FSP 6.6.0 Debug projects regenerated and clean-built with zero errors and warnings. The linked ELFs passed pin, interrupt, reset and gateway checks. The Secure runtime ends 748 bytes before retained metadata. Measure stack usage on the board during acquisition and signing.
+
+- **F** ran the simulated 2,400-pair probe, exported 96 signed samples and verified that an old clear request cannot release the latch in a later probe. The mock provisioner passed 68 interrupted writes and five command tests. [Build guide](../demo/E2STUDIO.md) · [Provisioning procedure](../demo/PROVISIONING.md)
+- **PC checks** passed all 13 tests, the portable preflight and 665 synthetic alarm observations. The bench verifier rejected a mismatched challenge, accepted the matching frame and rejected its replay using one database. [Bench card](../demo/BENCH_RUN_CARD.md)
+- **Presentation** has an editable [Rev04 pipe model](../exhibit/Rev04/) and seven print pieces. Physical fit and filming are pending.
+
+The local build archives are `neon-e2studio-thermoseal-20261211/smart-migration` and `review-20261212-122829/pair` under the same parent. The public repository contains the demo source and procedures. A full target rebuild also needs the owner's FSP archives, managed projects and private recovery provider. Match debugger symbols to the exact image.
 
 ## Where to resume
 
 | Track | Last evidenced result | Next action / owner |
 | --- | --- | --- |
 | Role F: target firmware | H.2 Gate 6 and H.3 passed. The H-017 diagnostic passed 1,500/1,500 paired exports at 20 ms on hardware. | F: support the buffered run, resolve #8 storage allocation, then qualify the offline-integrated demo on hardware. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) |
-| Role F: workspace and reproduction | Item 6 reproducible in isolation; H.2 deployment and validation builds reproducible in isolation. Live e² studio integration is **pending**, not delivered by this documentation change. | F: reconcile patches and build settings in an isolated copy first. Review backup/restore and versioned build inputs before any live application. |
+| Role F: workspace and reproduction | Isolated managed Secure and Non-Secure builds passed regeneration and clean builds. | F: preserve the matching inputs, verify the physical partition and review the four signer slots before provisioning. |
 | Role H: analog fixture | Standalone observations reported for 7–9 December. The buffered H-017 bench sheet and revision 2 wiring are ready. | H: confirm MCP6002 installation, measure actual VREF and both buffer outputs at 1200/3200, and return the original buffered capture. [#3](https://github.com/mohamedzayn472/VLSID/issues/3) |
-| Role V: PC verification and study | Repeatable frozen TSW1 preflights and five receiver/verifier/pilot tests passed on host/synthetic data. | V + F: capture a real signed SCI0 window, demonstrate fresh/duplicate verdicts, enroll from accepted windows, then score separate held-out windows. [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
+| Role V: PC verification and study | Repeatable frozen TSW1 preflights and 13 PC tests passed on host/synthetic data. | V + F: capture a real signed SCI0 window, demonstrate fresh/duplicate verdicts, enroll from accepted windows, then score separate held-out windows. [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
 | Measurement authentication | Exact tested source and host logs are published for review in [PR #15](https://github.com/mohamedzayn472/VLSID/pull/15), including the recovered commit. The 41 interruptions are simulated. [PR #14](https://github.com/mohamedzayn472/VLSID/pull/14) is the documentation companion. | V checks the verifier/enrollment contract; F reviews storage and target integration. Physical enrollment and power-off replay are not established. [#8](https://github.com/mohamedzayn472/VLSID/issues/8) |
 | Detector and alarm | Alarm-clear policy has host evidence (665 synthetic observations). This does not establish real LED1 behavior. | F + detector teammate: reconcile the exact detector revision and verify calibrated detection, single LED1 ownership, and clear behavior on the physical setup. [#9](https://github.com/mohamedzayn472/VLSID/issues/9) |
 | Role D: evidence and submission | Report outline, run/claims registers and video plan exist; newer board-only results are summarized below. | D: tie each claim to a build, run and evidence class; confirm the current submission instructions/timezone via the team’s official channel. Keep sensor and recovery claims separate. [#5](https://github.com/mohamedzayn472/VLSID/issues/5) |
@@ -50,7 +60,7 @@
 ## Closeout and remaining risks
 
 1. **H-017 (H/F/V):** H assembles the two-buffer fixture and measures its supply, reference and plateau voltages. H and F collect one buffered run. V compares settled resistance with the 4,740 Ω DMM result and archives the analysis.
-2. **Acquisition integration (F/V):** carry the verified paired capture path into the integrated build. Agree the production export interface and Issue #8 storage allocation, then verify a real signed SCI0 window.
+2. **Acquisition integration (F/V)** After the buffered run passes, review storage allocation, provision the board, and verify a signed SCI0 window and its replay. Collect enrollment and held-out measurements separately.
 3. **Synchronize and reproduce the build (F):** verify candidate-specific source and config diffs, ordered linking, exact input provenance, maps and binary hashes. Keep the isolated candidate and live workspace statuses distinct. Secure code rollback cannot undo journal or log changes.
 4. **Keep production claims gated:** recovery uses prototype credentials and a debugger-assisted test callback; production provisioning and a normal runtime dispatcher remain open. Physical Flash brownout testing was not performed. Simulated interruption results are not physical brownout evidence.
 5. **Complete the physical system demo (H/F/V/D):** verify fixture and fixed-resistor controls, live authenticated SCI0, physical enrollment and held-out thermal identity, Secure LED1 behavior and run denominators. Record the final report/video separately from board recovery tests.
