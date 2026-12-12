@@ -14,6 +14,7 @@ from unittest.mock import patch
 from verification.config import (
     ProtocolConfig,
     SecurityConfig,
+    SerialConfig,
     THERMOSEAL_ROOT,
     WORKSPACE_ROOT,
     get_default_user_cache_dir,
@@ -121,6 +122,42 @@ class VerificationSuiteTests(unittest.TestCase):
             self.assertEqual(row[:7], ("N01", "enroll-1", "bench-window/1/1/1",
                                       "enroll", "synthetic", "room", "valid"))
             self.assertEqual(row[7:], (10000.291, 401.487, 4.0))
+
+    def test_large_uart_file_preserves_all_records(self) -> None:
+        with tempfile.TemporaryDirectory() as td, DatabaseManager(Path(td) / "large.db") as db:
+            receiver = SerialFrameReceiver(TSW1Verifier(db, Path(td) / "fresh.sqlite"))
+            frame = NORMAL_BIN.read_bytes()
+            packet = receiver.protocol.encode_length_prefixed(frame)
+            count = receiver.serial_config.max_buffer_bytes // len(packet) + 1
+            capture = Path(td) / "run.uart"
+            capture.write_bytes(packet * count)
+            with patch.object(receiver, "process_frame_bytes") as process:
+                receiver.receive_from_file(capture)
+                self.assertEqual([call.args[0] for call in process.call_args_list], [frame] * count)
+
+    def test_serial_read_failure_exhausts_retries_and_idle_returns_final_state(self) -> None:
+        with tempfile.TemporaryDirectory() as td, DatabaseManager(Path(td) / "serial.db") as db:
+            config = SerialConfig(max_reconnect_attempts=2, reconnect_delay_seconds=0)
+            receiver = SerialFrameReceiver(TSW1Verifier(db, Path(td) / "fresh.sqlite"), config)
+            reads = iter([OSError("read failed")] * 3 + [b""])
+
+            class Port:
+                def read(self, count):
+                    data = next(reads)
+                    if isinstance(data, OSError):
+                        raise data
+                    return data
+
+                def close(self):
+                    pass
+
+            def run():
+                return receiver.receive_from_serial(
+                    "TEST", serial_factory=lambda *args, **kwargs: Port(), max_idle_reads=1
+                )
+
+            self.assertEqual(run()["reconnect_count"], 2)
+            self.assertEqual(run(), receiver.get_stats())
 
     def test_board_serial_keeps_packet_boundaries_on_a_corrupt_record(self) -> None:
         good = NORMAL_BIN.read_bytes()

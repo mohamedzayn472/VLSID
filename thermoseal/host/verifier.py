@@ -69,6 +69,8 @@ if __name__ == "__main__":
     parser.add_argument("frame", type=Path)
     parser.add_argument("--database", type=Path, required=True, help="retained freshness database")
     parser.add_argument("--device", type=int, required=True)
+    parser.add_argument("--expected-challenge", type=lambda value: int(value, 0),
+                        help="expected challenge in decimal or 0x-prefixed hexadecimal")
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--synthetic", action="store_true", help="use the published fixture key")
     group.add_argument("--key-file", type=Path, help="raw 32-byte board key held by the verifier")
@@ -77,6 +79,8 @@ if __name__ == "__main__":
         key = PUBLIC_FIXTURE_KEY if args.synthetic else args.key_file.read_bytes()
         with args.frame.open("rb") as stream:
             frame = stream.read(HEADER.size + 128 * PAIR.size + 33)
-        print(json.dumps(verify(frame, key, args.device, args.database, synthetic=args.synthetic), indent=2))
+        result = verify(frame, key, args.device, args.database, synthetic=args.synthetic,
+                        expected_challenge=args.expected_challenge)
+        print(json.dumps(result, indent=2))
     except (OSError, ValueError, sqlite3.Error) as error:
         parser.exit(1, f"Rejected: {error}\n")

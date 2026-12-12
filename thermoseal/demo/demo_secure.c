@@ -105,6 +105,9 @@ static int flash_write_boot(void *context, uint32_t address, const void *data, s
 
 static int acquire(uint32_t challenge, uint32_t interval_us, ts_sample *samples, uint16_t count)
 {
+    /* A local clear belongs only to the current active acquisition. */
+    g_demo_local_clear = 0U;
+    alarm_state.healthy_run = 0U;
     h017_run_cfg_t cfg;
     if (interval_us != DEMO_SAMPLE_PERIOD_US || count != DEMO_SAMPLE_COUNT ||
         !demo_prepare_probe(challenge, &cfg) || demo_adc_start(&cfg) != 0)

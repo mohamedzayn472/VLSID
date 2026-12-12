@@ -15,9 +15,9 @@ Stop here if the package is incomplete or a check fails. Use the [H‑017 bench 
 
 Start with a passive uncached J-Link preflight using the established bench setup. Record the installed H‑017 pair, option words and TrustZone monitor reads. Archive the current Code Flash windows and a restricted 4 KiB Data Flash snapshot. Review the occupied fault records and recovery journal and confirm no pending fault depends on retained state. Before loading the demo, check the four signer blocks at `0x08000E00–0x08000EFF`. Stop for F's review if any contain data, since programming tools may reset and run the new image. Preserve the verified H‑017 package for rollback. Stop on a short read, unexpected halt, unexpected image or partition.
 
-The latest offline unenrolled candidate is built through the [isolated e² studio project](E2STUDIO.md). Use its `latest-build.txt` to locate the IDE outputs. Their binaries matched the standalone build. For this exact pair, compare size and SHA‑256 before programming.
+The December 12 standalone code-only pair is in `C:/workspace/neon-e2studio-thermoseal-20261211/review-20261212-122829/pair`. Compare sizes and SHA-256 before programming. The managed Smart Configurator projects have their own link order and debugger addresses. Use the symbols from the selected pair.
 
-- Secure at `0x00000000`, 32,768 bytes, `thermoseal_demo_s_code_only.bin`, `AED074634FA043E40A882B7FFC888E5A667E5B058A442F6731F44E94B3256E93`.
+- Secure at `0x00000000`, 32,768 bytes, `thermoseal_demo_s_code_only.bin`, `E179BDC75A97E5FA46C62A19423F99195A38FF415CCEEABC5BDFF89AE335DE94`.
 - Non-Secure at `0x00008000`, 2,908 bytes, `thermoseal_demo_ns.bin`, `5EC22D6C8C082B3385648CA353993DC8FE0D9B57DCCEBCBFC6A466D1073A7CB9`.
 
 - [ ] With the fixture disconnected, load code only using the verified J-Link programming method configured for these two images. Use the matching symbol files for every address. Follow the existing bench instructions for uncached readback and probe close.
@@ -41,7 +41,8 @@ Use two consoles and the debugger. From the repo root, set the real COM port and
 ```powershell
 $portName = 'COM3'                   # Set the J-Link VCOM port
 $uart = 'C:\workspace\demo-bench\probe-001.uart.bin'  # Existing parent; new file
-$frame = Join-Path (Split-Path $uart) 'probe-001.tsw1'
+$frame = $uart -replace '\.uart\.bin$', '.tsw1'
+if ($frame -eq $uart) { throw 'Use a .uart.bin capture filename.' }
 if ((Test-Path -LiteralPath $uart) -or (Test-Path -LiteralPath $frame)) {
     throw 'Use new capture paths.'
 }
@@ -71,10 +72,10 @@ if ($count -ne 458 -or $packet[0] -ne 0xC8 -or $packet[1] -ne 0x01 -or
 ```
 
 1. When the receiver says ready, write a new nonzero 32-bit `g_demo_challenge`, then set `g_demo_trigger = 1` once. Use the symbols from the loaded pair. Bring-up addresses for this exact pair are `0x2000270C` (challenge), `0x20002708` (trigger), and `0x20002700` (status). Let the core run for the full probe (~48 s). Avoid halting it during sampling. Require terminal `g_demo_last_status = 0` and exactly 458 UART bytes. If possible, inspect `g_h017.meta` after the run for 2,400 scheduled and emitted pairs and zero incomplete scans, overruns and DAC write failures.
-2. In the other console, verify the saved 456-byte **body**. Here `$frame` is the saved `.tsw1` path, `$db` is the protected persistent freshness database path for this deployment, `$device` is the provisioned integer device ID and `$keyFile` is the protected 32-byte key path. Keep these variables set for subsequent runs. Run this exact command a second time using the same file and database.
+2. In the other console, verify the saved 456-byte **body**. Here `$frame` is the saved `.tsw1` path, `$db` is the protected persistent freshness database path for this deployment, `$device` is the provisioned integer device ID and `$keyFile` is the protected 32-byte key path. Set `$challenge` to the value entered in the debugger for this probe. Use the original challenge when replaying a saved frame. Run this exact command a second time using the same file and database.
 
    ```powershell
-   python .\thermoseal\host\verifier.py $frame --database $db --device $device --key-file $keyFile
+   python .\thermoseal\host\verifier.py $frame --database $db --device $device --key-file $keyFile --expected-challenge $challenge
    ```
 
 3. Require exit `0` on the first call with the recorded challenge, device ID, boot ID, sequence, 96 samples and `interval_us = 500000`. Require exit `1` and `Rejected: stale boot or sequence` on the identical second call. Save both outputs and the frame SHA‑256. The first valid fit from the unenrolled build reports `probe, unenrolled`. Treat `poor_fit` and `dropout` as unusable for enrollment even when the signature passes.
@@ -92,7 +93,7 @@ if ($count -ne 458 -or $packet[0] -ne 0xC8 -or $packet[1] -ne 0x01 -or
 1. Confirm LED1 off after the clean held-out window. If using a switch, install it with power off in series with the NTC lower leg. Check the fixture again. Keep the MCU inputs and grounds connected during the fault test.
 2. Arm a new capture and, during the active probe, open the NTC lower leg for roughly 1–2 seconds, for example around 10 seconds into the run. This gives the 20 ms guard time to observe the open and spans at least one retained 500 ms sample. Record the physical switch and LED1 together. Require LED1 to turn on during the open. Reconnect and let the probe finish. Log the signed fault frame and its flags if available. A sampled open may set `dropout`, while the 20 ms detector can latch independently. A failed acquisition reports an error and emits no complete frame.
 3. Allow the bead to recover to the starting condition. Run a clean probe with no clear request and confirm that the detector latch still holds LED1 on after the otherwise clean signed window. If the frame has capture alarm flags, resolve those before treating the result as a latch check.
-4. Start another clean probe. Once well into clean active sampling, write `1` to Secure `g_demo_local_clear` using the matching symbols. The request is evaluated during acquisition and needs three consecutive clean pairs. Require LED1 off by the completion of the clean signed probe. A clear can release the detector latch while a capture alarm continues to hold LED1 on. Keep power and debugger run state uninterrupted from onset through recovery.
+4. Start another clean probe. Once well into clean active sampling, write `1` to Secure `g_demo_local_clear` using the matching symbols. The request is evaluated during acquisition and needs three consecutive clean pairs in the current probe. Requests left over from idle or an earlier probe are discarded. Require LED1 off by the completion of the clean signed probe. A clear can release the detector latch while a capture alarm continues to hold LED1 on. Keep power and debugger run state uninterrupted from onset through recovery.
 
 ## Close out and film
 

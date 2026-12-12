@@ -209,6 +209,12 @@ int main(int argc, char **argv)
     low_adc_at = 26;
     assert(capture_and_send(challenge) == TS_GW_OK && led && serial[7] == TS_PROBE);
     assert(alarm_state.latch == TS_ALARM_LATCHED);
+    low_adc_at = -1;
+    g_demo_local_clear = 1U;
+    assert(capture_and_send(challenge) == TS_GW_OK && led && !g_demo_local_clear);
+    request_clear_at = 0;
+    assert(capture_and_send(challenge) == TS_GW_OK && led && !g_demo_local_clear);
+    puts("PASS stale and first-pair clear requests cannot release the latch");
     low_adc_at = 1;
     request_clear_at = 3;
     assert(capture_and_send(challenge) == TS_GW_OK && led);

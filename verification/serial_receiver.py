@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import queue
 import sys
 import threading
-import time
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Callable, Iterable, List, Optional, TextIO
@@ -23,7 +21,7 @@ except ImportError:  # pragma: no cover
 
 from .config import ProtocolConfig, SerialConfig
 from .logger import get_logger
-from .protocol import TSW1Protocol, TransportError
+from .protocol import TSW1_MAGIC, TSW1Protocol, TransportError
 from .verifier import (
     PROTOCOL_FAILURE,
     TSW1Verifier,
@@ -106,7 +104,6 @@ class SerialFrameReceiver:
         self._lock = threading.RLock()
         self._stop_event = threading.Event()
         self._worker_thread: Optional[threading.Thread] = None
-        self._sim_queue: queue.Queue[Optional[bytes]] = queue.Queue()
         self._logger = get_logger("thermoseal.receiver")
 
     def reset_stats(self) -> None:
@@ -122,7 +119,6 @@ class SerialFrameReceiver:
     def stop(self, timeout: float = 2.0) -> None:
         """Signal any background receiver loop to stop and wait briefly for exit."""
         self._stop_event.set()
-        self._sim_queue.put(None)
         thread = self._worker_thread
         if thread is not None and thread.is_alive() and thread.ident != threading.get_ident():
             thread.join(timeout=timeout)
@@ -262,7 +258,8 @@ class SerialFrameReceiver:
         delay_seconds: float = 0.0,
     ) -> dict:
         """Consume hex/base64 lines from any iterable while ignoring blank delimiters."""
-        self._stop_event.clear()
+        if threading.current_thread() is not self._worker_thread:
+            self._stop_event.clear()
         self._set_state(source_label=source_label, connected=True, running=True, last_error=None)
         try:
             for line in lines:
@@ -276,7 +273,7 @@ class SerialFrameReceiver:
                     context=context,
                 )
                 if res is not None and delay_seconds > 0:
-                    time.sleep(delay_seconds)
+                    self._stop_event.wait(delay_seconds)
         finally:
             self._set_state(connected=False, running=False)
         return self.get_stats()
@@ -292,7 +289,8 @@ class SerialFrameReceiver:
         context: Optional[VerificationContext] = None,
     ) -> dict:
         """Consume raw byte chunks (handling partial reads & multi-frame chunks)."""
-        self._stop_event.clear()
+        if threading.current_thread() is not self._worker_thread:
+            self._stop_event.clear()
         self._set_state(source_label=source_label, connected=True, running=True, last_error=None)
         buffer = bytearray()
         try:
@@ -338,16 +336,20 @@ class SerialFrameReceiver:
         if not path.exists():
             raise FileNotFoundError(f"Input frame file not found: {path}")
 
-        raw = path.read_bytes()
-        if raw.startswith(b"TSW1") or path.suffix.lower() == ".bin":
-            return self.receive_from_binary_chunks(
-                [raw],
-                source_label=f"bin:{path.name}",
-                expected_device=expected_device,
-                key=key,
-                synthetic=synthetic,
-                context=context,
-            )
+        with path.open("rb") as stream:
+            header = stream.read(8)
+            if path.suffix.lower() == ".bin" or header.startswith(TSW1_MAGIC) or (
+                header[self.protocol.config.length_prefix_bytes:].startswith(TSW1_MAGIC)
+            ):
+                stream.seek(0)
+                return self.receive_from_binary_chunks(
+                    iter(lambda: stream.read(self.protocol.config.max_frame_bytes), b""),
+                    source_label=f"bin:{path.name}",
+                    expected_device=expected_device,
+                    key=key,
+                    synthetic=synthetic,
+                    context=context,
+                )
 
         with path.open("r", encoding=self.protocol.config.encoding) as fh:
             return self.receive_from_lines(
@@ -403,7 +405,8 @@ class SerialFrameReceiver:
                 raise RuntimeError("pyserial is not installed; install pyserial to use COM ports")
             serial_factory = serial.Serial
 
-        self._stop_event.clear()
+        if threading.current_thread() is not self._worker_thread:
+            self._stop_event.clear()
         self._set_state(
             source_label=f"serial:{target_port}@{target_baud}",
             connected=False,
@@ -428,13 +431,13 @@ class SerialFrameReceiver:
                         baudrate=target_baud,
                         timeout=self.serial_config.timeout_seconds,
                     )
-                    attempts = 0
                     self._set_state(connected=True, last_error=None)
                     self._emit_status(f"Connected to {target_port} @ {target_baud} baud")
 
                     while not self._stop_event.is_set():
                         waiting = getattr(ser, "in_waiting", 0)
-                        chunk = ser.read(max(1, int(waiting)))
+                        chunk = ser.read(min(self.protocol.config.max_frame_bytes, max(1, int(waiting))))
+                        attempts = 0
                         if chunk:
                             idle_reads = 0
                             self.process_bytes_chunk(
@@ -449,7 +452,8 @@ class SerialFrameReceiver:
                         else:
                             idle_reads += 1
                             if max_idle_reads is not None and idle_reads >= max_idle_reads:
-                                return self.get_stats()
+                                break
+                    break
                 except (SerialException, OSError) as exc:
                     self._record_interruption(f"Serial interruption on {target_port}: {exc}")
                     if buffer:
@@ -474,7 +478,7 @@ class SerialFrameReceiver:
                     self._emit_status(
                         f"Reconnecting to {target_port} (attempt {attempts}/{self.serial_config.max_reconnect_attempts})..."
                     )
-                    time.sleep(self.serial_config.reconnect_delay_seconds)
+                    self._stop_event.wait(self.serial_config.reconnect_delay_seconds)
                 finally:
                     if ser is not None:
                         try:
@@ -510,6 +514,8 @@ class SerialFrameReceiver:
     ) -> threading.Thread:
         """Replay a binary or hex/base64 TSW1 file in a daemon thread."""
         self.stop()
+        if self._worker_thread and self._worker_thread.is_alive():
+            raise RuntimeError('Previous receiver is still stopping')
         self._stop_event.clear()
         path = Path(file_path)
 
@@ -542,6 +548,8 @@ class SerialFrameReceiver:
     ) -> threading.Thread:
         """Start COM port reading in a daemon background thread."""
         self.stop()
+        if self._worker_thread and self._worker_thread.is_alive():
+            raise RuntimeError('Previous receiver is still stopping')
         self._stop_event.clear()
 
         def _worker() -> None:

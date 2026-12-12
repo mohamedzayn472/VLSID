@@ -16,11 +16,11 @@ $import = [uri]::new([IO.Path]::GetFullPath($project))
 & $e2 --launcher.suppressErrors -nosplash -consolelog -application org.eclipse.cdt.managedbuilder.core.headlessbuild -no-indexer -data $ideWorkspace -import $import.AbsoluteUri -cleanBuild thermoseal_demo_pair/Debug
 ```
 
-For the GUI, choose the same isolated workspace, import `thermoseal_demo_pair` as an existing project, then use **Project → Build Project**. The project is a CDT Makefile project and uses preserved FSP build inputs. The older Smart Configurator project still needs its own source and configuration migration. [Renesas headless build guide](https://www.renesas.com/en/document/apn/how-use-jenkins-automate-build-and-report)
+For the GUI, choose the same isolated workspace, import `thermoseal_demo_pair` as an existing project, then use **Project → Build Project**. The project is a CDT Makefile project and uses preserved FSP build inputs. The managed Smart Configurator copy is in `C:/workspace/neon-e2studio-thermoseal-20261211/smart-migration`. Open `build-ide`, generate and clean-build Secure, then generate and clean-build Non-Secure. Run `python verify_pair.py` in the smart-migration directory to check both ELFs. The December 12 rebuild passed with 748 bytes between Secure runtime data and retained metadata. [Renesas headless build guide](https://www.renesas.com/en/document/apn/how-use-jenkins-automate-build-and-report)
 
 Each build creates a timestamped directory and writes its path to `latest-build.txt` after success. That directory contains the matched binary pair, both ELFs, both maps and their symbol lists. The archived builds remain available for comparison.
 
-## Verified offline
+## December 11 Makefile build before the alarm fix
 
 - e² studio 2026-07 imported and built the project with zero build errors and warnings. Its installation logged an unrelated LLVM plug-in manifest diagnostic during startup.
 - The IDE-built code binaries matched a separate command-line build byte for byte. Secure SHA-256 is `AED074634FA043E40A882B7FFC888E5A667E5B058A442F6731F44E94B3256E93`. Non-Secure SHA-256 is `5EC22D6C8C082B3385648CA353993DC8FE0D9B57DCCEBCBFC6A466D1073A7CB9`.
