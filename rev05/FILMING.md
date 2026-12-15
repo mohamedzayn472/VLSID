@@ -1,0 +1,10 @@
+# Cinema inserts for the ten-minute cut
+
+Keep the timings, seven demonstrations and fallback lines in [the script](stage3a/media/Script.md). The PDF describes the earlier ring viewer. Use the following substitutions when filming [Cinema.html](cinema/Cinema.html). Leave the recorded badge visible.
+
+- **02:00–03:00** — Use Service and Exploded to introduce the proposed carrier and buffer deck. Caption the enclosure “Rev05 CAD · fit pending”. The labels and highlights illustrate the design. Never describe them as measured temperatures.
+- **05:00–06:00** — Show N03, Cycle 3. Replace the ring narration with “The model shows the planned enclosure. We can rotate it, remove the lid and zoom in on the carrier. The highlighted bead follows the recorded excitation. The strip below summarizes the most recent second of settled samples. Diagnostics shows the full phase statistics.” Show the source badge, ADC and Ω traces, evidence and CSV controls. Use the [tour video](cinema/Tour.mp4) if WebGL is unavailable.
+- **06:00–08:30** — Use the playback restart button beside Play for the 2× demo. The curved arrow above the model resets the camera. Reload to restore N03 cycle 3, pair 641. The original CSV index is 640. At that cursor the expected readings are 2,399, 1,138 and 4,259.60 Ω. Use Diagnostics for the return SD comparison and Evidence for the nine recordings. Use [results.csv](stage3a/results.csv) for held-out labels. The public dataset is a derived export, so show the original serial row only if the owner has it.
+- **08:30–10:00** — Keep limitations audible. There were no ambient measurements, integrated Wi-Fi readings or live signatures in these recordings. Maintain the distinction between the software verifier and the physical experiment. Retain the existing script if the earlier viewer is selected.
+
+If a future live test succeeds, record its run ID, exact firmware, wiring revision, source and verdict before adding it to the cut. A missing measurement stays unavailable. Never splice a replay into a shot labelled live.

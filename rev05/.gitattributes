@@ -1,0 +1,11 @@
+*.html text eol=lf linguist-generated=true -diff
+*.json text eol=lf
+*.js text eol=lf
+*.template text eol=lf
+*.css text eol=lf
+*.blend binary
+*.stl binary
+*.webm binary
+*.mp4 binary
+*.png binary
+*.pdf binary

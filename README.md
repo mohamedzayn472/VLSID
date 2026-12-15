@@ -1,27 +1,24 @@
 # ThermoSeal · VLSID 2027 Design Contest
 
-ThermoSeal uses the **Renesas BGK-RA6E2** to study whether a thermistor’s response to a controlled heating pulse can identify the bead and reveal faults. The demo firmware drives and samples the NTC, signs each measurement window and controls LED1. The integrated path has passed offline tests. The PC checks the record’s authenticity and freshness. The physical identity claim depends on repeatable measurements from real beads. A TMP117, if used, supplies reference temperature only.
+**15 December 2026 · [Start here to resume on another account](RESUME.md)**
 
-## Team tracker · 12 December 2026
+ThermoSeal studies how a thermistor responds to controlled excitation on the Renesas BGK-RA6E2. H017 Stage 3A captured nine thermistor cycles. H018 integration is assigned to the firmware teammate and remains offline. N03 was last reported installed. Preserve the current fixture.
 
-Start with the [current checkpoint and resume guide](thermoseal/docs/PROJECT_STATUS.md). H.2 Gate 6 and H.3 closed on `deploy-1536`. The newer isolated H-017 pair passed its [board-only checkout](thermoseal/docs/h017-first-fixed-resistor-capture/BOARD_ONLY_RESULT.md) and remains installed. The [two-buffer fixed-resistor run](thermoseal/docs/H017_BENCH.md) is next. [Team issue tracker](https://github.com/mohamedzayn472/VLSID/issues/1)
+[Dashboard and setup](rev05/README.md) · [Tour](rev05/cinema/Tour.mp4) · [Measured results](rev05/stage3a/results.csv) · [Hardware](rev05/stage3a/hardware/Assembly.md) · [Ten-minute script](rev05/stage3a/media/Script.pdf) · [H018 proposal](thermoseal/docs/H018_MIGRATION.md)
 
-**Demo checkpoint.** Both managed e² studio projects regenerated and clean-built with zero errors and warnings. The offline demo passed simulated capture, signing, UART replay and alarm checks. Keep H-017 installed for the buffered run.
+![ThermoSeal Rev05 recorded inspection preview](rev05/cinema/Exterior.png)
 
-[Demo firmware](thermoseal/demo/) · [Provisioning](thermoseal/demo/PROVISIONING.md) · [Final bench card](thermoseal/demo/BENCH_RUN_CARD.md) · [Rev04 model and print files](thermoseal/exhibit/Rev04/)
+## Team tracker · 15 December 2026
 
-**Resume the demo and E2 work:** [bench inventory, filming sequence and host-only implementation handoff](thermoseal/docs/DEMO_AND_E2_RESUME.md). Ten thermistors are team-reported in hand; lot provenance, the first signed capture, and the integrated LED1 demo remain open.
+| Workstream | Verified or reported | Next step |
+|---|---|---|
+| H017 measurements | 13,500 paired samples from three probes. The archive passed the original integrity review. | Resolve high excitation, return instability, ambient conditions and recovery. |
+| Identification | Low-mean nearest centroid predicted 9/9 held-out cycles of three known probes. | Test independent sessions and remounts. No enrollment or authentication threshold has been established. |
+| H018 firmware | The December 12 demo rebuilt byte-identically without the private provider. Rev 2 compiled separately. | Review the teammate's offline port, telemetry contract, storage ownership and rollback before any write. |
+| Dashboard and PC | Offline cinema preview with model inspection, recorded traces, CSV and diagnostics. [Host verifier](verification/) and [demo sources](thermoseal/demo/) are separate. | Confirm the design. Verify the first signed on-board capture, duplicate rejection and alarm when authorized. |
+| Hardware and filming | Updated carrier drawings, CAD, printable parts and recorded demonstration plan. | Confirm the buffer, dry fit the case and rehearse the [cinema inserts](rev05/FILMING.md). |
 
-**Prepare both deliverables:** [submission coverage plan](thermoseal/docs/SUBMISSION_COVERAGE.md) maps proposal claims to video evidence, report sections and pending tests.
-
-| Workstream | Completed and verified | Next acceptance check |
-| --- | --- | --- |
-| Board firmware and recovery (F) | H.2 and H.3 passed. The H-017 diagnostic exported 1,500/1,500 pairs at 20 ms with the fixture disconnected. | Help H verify the pinned build and collect one buffered run. Review #8 storage allocation, reconcile the isolated build with the live workspace, then requalify the integrated signer and alarm. [#2](https://github.com/mohamedzayn472/VLSID/issues/2) |
-| Portable firmware and PC verification (V) | Two clean host preflights produced the frozen TSW1 digest; all 13 PC tests passed, including the simulator trials and serial regressions. | Capture a real signed SCI0 window, verify freshness/replay, then perform enrollment and the held-out pilot. [#4](https://github.com/mohamedzayn472/VLSID/issues/4) |
-| Measurement authentication | The recovered tested source and host logs are published for review in [PR #15](https://github.com/mohamedzayn472/VLSID/pull/15); [PR #14](https://github.com/mohamedzayn472/VLSID/pull/14) is the docs companion. | Review verifier/enrollment integration and non-overlapping target storage. Source publication is not a target integration result. [#8](https://github.com/mohamedzayn472/VLSID/issues/8) |
-| Fault detection and alarm | Portable detector/alarm-clear host rehearsal recorded 665 synthetic observations. | Reconcile the detector revision and prove the combined Secure LED1 policy on the actual fixture. [#9](https://github.com/mohamedzayn472/VLSID/issues/9) |
-| Analog fixture and sensor study (H) | Preliminary NTC observations and an earlier manual divider baseline are reported. H-017 has a two-buffer run card and individually measured 4,720 Ω / 4,740 Ω resistors. | Confirm MCP6002 installation and pin mapping, measure reference and both buffered voltages, then return one buffered capture for resistance comparison. [#3](https://github.com/mohamedzayn472/VLSID/issues/3) |
-| Evidence and submission (D) | Run and claims registers, comparison plan, report outline and video shot list exist. | Link each result to the correct build/run; confirm upload instructions with the team and prepare the report and video. [#5](https://github.com/mohamedzayn472/VLSID/issues/5) |
+Check the [project ledger](thermoseal/docs/PROJECT_STATUS.md) for past gates and the [submission plan](thermoseal/docs/SUBMISSION_COVERAGE.md) for report requirements. The earlier Rev04 and December 12 bench instructions are historical.
 
 ### Workstream owners
 
@@ -34,10 +31,7 @@ Start with the [current checkpoint and resume guide](thermoseal/docs/PROJECT_STA
 
 ### Bench and submission milestones
 
-1. **H-017 buffered control.** H confirms MCP6002 installation and measures the supply, ADC reference and both buffer outputs at DAC codes 1200 and 3200. H and F collect the original UART/CSV/metadata/logs. V compares settled resistance against the DMM reading and D records the evidence. [Bench sheet](thermoseal/docs/h017-first-fixed-resistor-capture/BENCH_SHEET.md)
-2. **First signed capture and physical pilot.** Start the first labeled NTC recording unenrolled, verify a fresh signed SCI0 window and reject its duplicate. V builds the first real profile from accepted enrollment windows, then scores held-out windows. Attempt at least 20 cycles per bead on three or more labeled beads, including reseating and both sockets.
-3. **Integrated demo.** Capture a live thermal window, verify it on the PC, reject its duplicate, and record the Secure LED1 response to a controlled fault. D saves an uncut take with the run ID. The 10 December internal target is historical. Integrated demo acceptance remains open.
-4. **After the minimum demo.** Complete the physical controls, drift comparison and eight-bead, two-lot study at two temperatures as materials and time allow. Record attempted denominators and deferred comparisons. The working upload target is **20 December**, ahead of the team’s recorded **21 December, 11:59 PM** deadline. D is tracking the time zone, early START upload requirement and report template.
+Follow the ordered [next actions and release gates](RESUME.md#what-to-do-next). Keep the archive, host tests and physical runs separate. No hardware changes or provisioning are approved at this checkpoint.
 
 ### Antigravity verification
 
@@ -64,8 +58,9 @@ Copy this handoff into the team chat:
 ## Quick Commands & Repository Map
 
 ```powershell
-# Sync latest team changes
-git pull --rebase origin main
+# Check the working tree before syncing. Preserve any local edits.
+git status --short --branch
+python rev05/check_recordings.py
 
 # Run full C + Python preflight suite (GCC 11+ & Python 3.8+ required)
 .\thermoseal\check.ps1
@@ -91,6 +86,8 @@ python -B .\thermoseal\host\run_synthetic_controls.py --output .\thermoseal\evid
 ---
 
 ## Progress Log
+
+- **2026-12-15.** Published the Stage 3A derived measurements, Rev05 cinema preview, carrier, CAD, script and offline H018 handoff. [Resume and verification guide](RESUME.md)
 
 - **2026-12-12.** Verified the managed demo builds, scoped alarm clearing to the active probe, fixed UART retry and capture handling, and added expected-challenge checks to the bench command. [Audit follow-up](thermoseal/docs/NEON_AUDIT_FOLLOWUP.md)
 - **2026-12-10.** Completed H.2 Gate 6 and H.3 recovery closeout. Passed one H-017 board-only capture with both images and all 11 checked regions verified afterward. Prepared the corrected two-buffer handoff for the next physical run. [Project checkpoint](thermoseal/docs/PROJECT_STATUS.md)

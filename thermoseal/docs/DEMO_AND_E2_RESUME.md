@@ -1,5 +1,7 @@
 # ThermoSeal demo and offline E2 resume guide
 
+**15 December 2026.** See [the current checkpoint and task order](../../RESUME.md) before using the earlier material below. H017 Stage 3A is complete. H018 remains offline. Do not follow an older board sequence as current authorization.
+
 Updated 2026-12-11. The H-017 diagnostic passed board-only acquisition. Start with the [two-buffer fixed-resistor control](H017_BENCH.md), then schedule signed acquisition and the integrated demo. Use the [checkpoint](PROJECT_STATUS.md) for current target evidence. The offline E2 comparison is a separate task.
 
 ## 1. Bench inventory and first actions

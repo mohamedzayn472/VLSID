@@ -1,5 +1,19 @@
 # ThermoSeal: project checkpoint and resume guide
 
+**15 December 2026.** See [the current checkpoint and task order](../../RESUME.md) before using the earlier material below. H017 Stage 3A is complete. H018 remains offline. Do not follow an older board sequence as current authorization.
+
+## 15 December · Stage 3A and H018
+
+| Evidence class | Outcome | Remaining gate |
+|---|---|---|
+| H017 Rev 2 P3 bench archive | N01–N03 × three cycles, 13,500 pairs, 54,000 starts, zero reported errors. Original audit matched 9/9 exports, 101/101 manifest entries and 99/99 memory digest comparisons. | Record reference and ambient conditions, repeat after recovery and reseating. |
+| Offline analysis | [Published series and checks](../../rev05/README.md) reproduce 9/9 held-out labels. | No formal threshold, enrollment or cross-session validation. |
+| Smart Configurator | The private December 12 pair rebuilt without the excluded object. Code matched on both sides. Rev 2 compiled separately. | Firmware owner to return the P3 port, memory and IRQ review, and compatible rollback plan. [Migration proposal](H018_MIGRATION.md) |
+| Design and submission | Cinema preview, zoom, diagnostics, offline tour, zero PCB drawings and eight-piece CAD assembly available. | Buffer and physical fit unverified. Video script ready, final recording pending. |
+
+## Archived through 12 December
+
+
 **12 December 2026.** H.2 Gate 6 closed event 3 and H.3 qualified event 4 on `deploy-1536`. The subsequent H-017 board-only run passed on its own isolated pair. Both results are archived. The next physical checkpoint is one [buffered fixed-resistor run](H017_BENCH.md).
 
 ## 12 December · offline demo checkpoint
@@ -12,7 +26,7 @@ The isolated firmware and PC fixes are at `eda9d0f`. Both managed FSP 6.6.0 Debu
 
 The local build archives are `neon-e2studio-thermoseal-20261211/smart-migration` and `review-20261212-122829/pair` under the same parent. The public repository contains the demo source and procedures. A full target rebuild also needs the owner's FSP archives, managed projects and private recovery provider. Match debugger symbols to the exact image.
 
-## Where to resume
+## December 12 task list · historical
 
 | Track | Last evidenced result | Next action / owner |
 | --- | --- | --- |
@@ -44,7 +58,7 @@ The local build archives are `neon-e2studio-thermoseal-20261211/smart-migration`
 | H.3 | Target + offline evaluation PASS | Event 4 capture, first append, durable consumption and duplicate denial. Path R1 used 852 B with 684 B remaining. |
 | H-017 board-only | Target PASS | One fixture-disconnected capture, 1,500 consecutive paired rows at 20 ms, zero acquisition/UART errors and 11 matching readback regions. [Checkout record](h017-first-fixed-resistor-capture/BOARD_ONLY_RESULT.md) |
 
-## Last observed board state
+## Earlier board state through December 12
 
 - The installed H-017 pair is the `2026-12-10` board-only build pinned in the [checkout record](h017-first-fixed-resistor-capture/BOARD_ONLY_RESULT.md). The run ended idle with both timers stopped, DAC0 disabled and J-Link closed. The fixture was disconnected. MCP6002 installation and buffered results remain pending.
 - Both code windows and nine protected Data Flash/option regions passed post-run comparison. Use the H-017 symbol map for this image pair.

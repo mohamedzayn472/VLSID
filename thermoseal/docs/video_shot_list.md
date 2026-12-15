@@ -1,5 +1,7 @@
 # ThermoSeal On-Board PoC Video Shot List
 
+**15 December 2026.** See [the current checkpoint and task order](../../RESUME.md) before using the earlier material below. H017 Stage 3A is complete. H018 remains offline. Do not follow an older board sequence as current authorization.
+
 Use the [submission coverage plan](SUBMISSION_COVERAGE.md) to map each shot to the report and evidence register. Show one representative run and its measured aggregate separately; mark incomplete tests rather than staging a pass.
 
 **Current exhibit and test scope:** see [Demo and offline E2 resume guide](DEMO_AND_E2_RESUME.md). Film the cutaway motor as the application context, show the real MF52 at the opening, and keep the board’s LED1 visible through the measured sight opening or with the tray accessible. The Blender animation is a rehearsal, not a submitted hardware result. Show archived Gate 4/5 separately from the sensor take. Physical E2/E3 do not block the minimum cut; any E2 software result must be labelled offline and kept separate from USB packet replay.

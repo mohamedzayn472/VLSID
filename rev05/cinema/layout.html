@@ -1,0 +1,45 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ThermoSeal • H017 | Assembly viewer</title><style>CSS_HERE</style>
+<header><div class="brand"><svg viewBox="0 0 42 42" width="40" height="40" fill="none" stroke="#ff7642" stroke-width="4"><path d="M23 3H11L2 20l10 18h10M30 6H18l-8 14 8 14h12M36 10H25l-6 10 6 10h11M40 15h-9l-3 5 3 5h9"/></svg>ThermoSeal</div>
+<div class="edition micro">H017　 <em>/</em>　 REV 05</div><div class="spacer"></div><div class="tag micro">●　Recorded　/　3A</div>
+<button id="motion">Motion</button><button id="details">Evidence ↗</button><button id="expand" aria-label="Full screen" title="Full screen"><svg width="17" height="17" viewBox="0 0 20 20" stroke="currentColor" fill="none" stroke-width="1.7"><path d="M1 7V1h6m6 0h6v6m0 6v6h-6m-6 0H1v-6"/></svg></button></header>
+<main>
+<section class="stage"><canvas id="atmos" aria-hidden="true"></canvas>
+<div class="instrument">
+<small>Resistance at cursor</small>
+<div class="reading"><span id="ohm"></span> <em>Ω</em></div>
+<div class="signals"><div><small><i></i>A0　Drive</small><b id="a"></b></div><div><small><i></i>A1　Midpoint</small><b id="b"></b></div></div>
+<div class="line"></div>
+<div class="row"><small>Probe</small><span class="micro muted">Low mean</span></div><div id="probes"></div>
+<nav id="cycles"><button>Cycle 1</button><button>Cycle 2</button><button>Cycle 3</button></nav>
+</div>
+<div class="visual"><div class="row caption"><small>Assembly　 /　 <span>CAD preview</span></small><div class="row"><button id="tour">▷　Tour</button><button id="zero" aria-label="Reset camera" title="Reset camera">↺</button></div></div>
+<div id="viewport" title="Scroll or pinch to zoom · Drag to rotate · Shift + drag to pan"><canvas id="field" aria-label="Rev05 assembly. Drag to rotate, scroll or pinch to zoom. Shift and drag to pan." tabindex="0"></canvas><canvas id="leaders" aria-hidden="true"></canvas><img id="still" hidden alt="Rev05 assembly render"></div>
+<div class="zoom" role="group" aria-label="Model zoom"><button id="minus" aria-label="Zoom out">−</button><button id="scale" title="Reset zoom" aria-label="Reset zoom">100%</button><button id="plus" aria-label="Zoom in">+</button><button id="pan" title="Pan by dragging when zoomed in">Pan</button></div><div id="hint"  class="micro">↔　Drag to rotate</div></div>
+<div class="controls">
+<small>View selector</small>
+<div id="views">
+<button><svg viewBox="0 0 44 40"><path d="M3 13 22 4l19 9v14l-19 9-19-9ZM3 13l19 9 19-9M22 22v14M11 10l19 8"/></svg>Exterior</button>
+<button><svg viewBox="0 0 44 40"><path d="M3 13 22 4l19 9v14l-19 9-19-9ZM3 13l19 9 19-9M22 22v14M10 16l12-6 12 6m-18 3 12-6"/></svg>Service</button>
+<button><svg viewBox="0 0 44 40"><path d="M3 10 22 2l19 8-19 8ZM3 20l6-3m26 0 6 3-19 8-19-8m0 10 6-3m26 0 6 3-19 8-19-8"/></svg>Exploded</button></div>
+<p id="annotation"></p><small id="name"></small><div id="summary"></div>
+</div></section>
+<section class="health" aria-label="Signal diagnostics at cursor">
+<div><small>1 s mean &amp; range</small><b id="rolling"></b><span id="range"></span></div>
+<div><small>Variation · SD</small><b id="noise"></b><span id="spread"></span></div>
+<div><small>Baseline shift</small><b id="shift"></b><span id="relative"></span></div>
+<div><small>Midpoint / drive</small><b id="ratio"></b><span id="headroom"></span></div>
+<div><small>Sample rate</small><b id="rate"></b><span id="integrity"></span></div>
+<button id="explain">Diagnostics ↗</button></section>
+<section class="scope"><div class="row"><h2>Signal timeline</h2><div class="spacer"></div><span id="pair" class="micro muted"></span><nav><button id="counts" aria-pressed="true">ADC counts</button><button id="res" aria-pressed="false">Ω</button></nav><button id="csv">↓ CSV</button></div>
+<div class="bands"><button>01　Low</button><button>02　High</button><button>03　Return</button></div>
+<canvas tabindex="0" id="trace" aria-label="Trace. Click to seek, use arrows to step."></canvas>
+<div class="bar"><button id="play" aria-label="Play">▶</button><button id="restart" aria-label="Restart">↺</button><code><b id="time"></b><span> / 30 s</span></code><input type="range" min="0" max="1499" value="640" aria-label="Seek sample"><select aria-label="Playback speed"><option value=".25">¼×</option><option selected value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select><span class="micro" id="dac"></span><span class="micro" id="mean"></span></div></section></main>
+
+<dialog id="methods"><div class="row"><h2 id="diagTitle"></h2><button id="dismiss">Close</button></div>
+<p>Full recorded cycle · 475 settled pairs per phase. A0 and A1 are mean ADC counts. Resistance and sample standard deviation are in ohms.</p>
+<table><thead><tr><th>Phase</th><th>A0</th><th>A1</th><th>Mean Ω</th><th>SD Ω</th></tr></thead><tbody id="phaseRows"></tbody></table>
+<p id="recovery"></p>
+<p><strong>At the cursor</strong> · Mean, min–max, sample SD and SD as a percentage of the mean use the trailing second within the current phase. The first 25 pairs after each step are excluded. Variation can include changes in the probe itself.</p>
+<p><strong>Baseline shift</strong> compares the selected low mean so far with the same probe’s full cycle 1 low mean. It is a comparison within the archive. No fault limits were established.</p>
+<p><strong>Signal and timing</strong> · A1/A0 is the divider ratio. A0 − A1 is the drop across the 4,720 Ω resistor in counts. Rate uses device timestamps in the current window. Counts through the cursor flag intervals over 30 ms (1.5 × nominal) and pairs outside 0 &lt; A1 &lt; A0 ≤ 4095.</p>
+<p>Recorded bench data only. Temperature, humidity and live link health were unavailable. Device timing cannot measure network latency.</p></dialog>

@@ -56,3 +56,13 @@ JLinkLog*.log
 *.dmp
 /ThermoSeal-Pipe-Rev04/
 /ThermoSeal-Pipe-Rev04.zip
+
+# Local diagnostics and owner-only handoff packages
+/H017-validation/
+/H018-handoff/
+/H017*.zip
+/ThermoSeal-Rev05*.zip
+/rev05/firmware/local.h
+/rev05/build/
+/rev05/*.jsonl
+/rev05/*.sqlite*

@@ -1,5 +1,7 @@
 # VLSID submission coverage plan: video, report and evidence
 
+**15 December 2026.** See [the current checkpoint and task order](../../RESUME.md) before using the earlier material below. H017 Stage 3A is complete. H018 remains offline. Do not follow an older board sequence as current authorization.
+
 Working release plan, 2026-12-11. H-017 passed its fixture-disconnected checkout. The buffered control and live authenticated NTC demo remain pending. The [original proposal](../../VLSID_Report.pdf), [execution plan](../../ThermoSeal_Execution_Plan.md), [current checkpoint](PROJECT_STATUS.md), [claims register](../templates/claims.csv) and [run register](../templates/runs.csv) are the sources of truth. Keep the registered submission title/author order on START; describe the actual prototype platform as Renesas RA6E2 / Arm Cortex-M33 TrustZone.
 
 ## What the submission should prove

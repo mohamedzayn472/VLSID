@@ -1,5 +1,7 @@
 # H-017 fixed-resistor control
 
+**15 December 2026.** See [the current checkpoint and task order](../../RESUME.md) before using the earlier material below. H017 Stage 3A is complete. H018 remains offline. Do not follow an older board sequence as current authorization.
+
 **11 December 2026.** The [board-only checkout passed](h017-first-fixed-resistor-capture/BOARD_ONLY_RESULT.md) with the fixture disconnected. The passing isolated firmware is installed. The first buffered fixed-resistor run awaits MCP6002 installation and electrical checks.
 
 ## Next run
