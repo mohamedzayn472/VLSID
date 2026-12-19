@@ -3,7 +3,7 @@ import {RoomEnvironment} from './node_modules/three/examples/jsm/environments/Ro
 import parts from './mesh.json'
 const el=id=>document.getElementById(id),panel=el('viewport'),canvas=el('field'),ambient=el('atmos')
 const pref=matchMedia('(prefers-reduced-motion:reduce)')
-let tour=false,startTour=0,gloss,slow=false
+let leads,inView=true;new IntersectionObserver(([entry])=>{inView=entry.isIntersecting;dirty=true}).observe(panel);let tour=false,startTour=0,slow=false
 let motion=!pref.matches,scene,camera,renderer,root,lid,board,point,halo,mode=0,open=0,explode=0,spin=0,tilt=0,drag=null,stamp=0,t=0,dirty=true,drive=.6
 function init(){
  renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'})
@@ -20,18 +20,16 @@ function init(){
  scene.environmentIntensity=.62;env.dispose()
  root=new T.Group();lid=new T.Group();board=new T.Group()
  root.add(lid,board);scene.add(root)
- const colors={'Midnight':0x192e40,'Pipe grey':0xaebcca,'Burnt orange':0xff5720,'Orange':0xff6827,'Solder mask':0x008b79,'Ivory':0xeef2ef,'Ivory.001':0xf6f1df,'ENIG':0xffb432,'Package':0x141a1f,'BGK | blue reference':0x187cb7,'LED | green':0x42ff9d,'Connector polymer':0x222c34,'Potting black':0x191e21,'Sensor orange':0xff6621}
+ leads=new T.Group();root.add(leads)
  for(const [kind,mat,raw] of parts){
   const bin=Uint8Array.from(atob(raw),c=>c.charCodeAt(0)),coords=Float32Array.from(new Int16Array(bin.buffer),x=>x/100)
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.BufferAttribute(coords,3));geo.computeVertexNormals()
-  const metal=/Pipe grey|ENIG|Tin contacts/.test(mat)
-  const paint=new T.MeshStandardMaterial({color:colors[mat]??0xd7e2e5,metalness:metal?.78:mat==='Midnight'?.46:.16,roughness:metal?.32:.42,side:T.DoubleSide})
-  if(mat==='Orange'||mat==='Ivory.001'&&kind===1){paint.emissive.copy(paint.color);paint.emissiveIntensity=.45}
-  if(mat==='Midnight'&&kind===1)gloss=paint
+  const metal=mat==='AAB7BC'
+  const paint=new T.MeshStandardMaterial({color:'#'+mat,roughness:metal?.34:.51,metalness:metal?.65:.09,side:T.DoubleSide})
   const mesh=new T.Mesh(geo,paint)
   mesh.castShadow=mesh.receiveShadow=true
-  ;[root,lid,board][kind].add(mesh)
+  ;[root,lid,board,leads][kind].add(mesh)
  }
  function light(color,intensity,x,y,z){
   const l=new T.DirectionalLight(color,intensity);l.position.set(x,y,z);scene.add(l);return l
@@ -47,8 +45,8 @@ function init(){
  grad.addColorStop(0,'#fff');grad.addColorStop(.16,'#ffb577cc');grad.addColorStop(.42,'#ff52084f');grad.addColorStop(1,'#ff360000')
  g.fillStyle=grad;g.fillRect(0,0,128,128)
  halo=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(texture),blending:T.AdditiveBlending,depthWrite:false}))
- halo.position.set(-61,53,90);root.add(halo)
- point=new T.PointLight(0xff611f,100,50,1.6);point.position.set(-61,57,91);root.add(point)
+ halo.position.set(-73,36,66);root.add(halo)
+ point=new T.PointLight(0xff611f,100,50,1.6);point.position.set(-73,41,66);root.add(point)
 
 }
 let zoom=1,px=0,py=0,pan=false,poseTime=0
@@ -133,8 +131,22 @@ function backdrop(){
  const x=box.left-base.left+box.width/2,y=box.top-base.top+box.height*.665
  const rad=Math.min(box.width*.46,box.height*.82)
  const fog=g.createRadialGradient(x+Math.sin(t*.21)*rad*.42,y-rad*.5,0,x,y,rad*1.9)
- fog.addColorStop(0,'#4389a052');fog.addColorStop(.56,'#35758c17');fog.addColorStop(1,'#07141d00')
+ fog.addColorStop(0,'#89adbd47');fog.addColorStop(.56,'#8bafb515');fog.addColorStop(1,'#07141d00')
  g.fillStyle=fog;g.fillRect(0,0,w,h)
+ // Thermal contour field. The flow is decorative, not a temperature scale.
+ const field=g.createLinearGradient(x-rad,y,x+rad,y)
+ field.addColorStop(0,'#ff7032');field.addColorStop(.48,'#ffc198');field.addColorStop(1,'#95ccc8')
+ g.save();g.strokeStyle=field
+ for(let n=0;n<29;n++){
+  g.beginPath()
+  for(let j=-75;j<=75;j++){
+   const u=j/50,phase=u*4.4+t*.62+n*.12
+   const v=Math.exp(-u*u*.92)*Math.sin(phase)*(.09+.065*drive)+.038*Math.sin(phase*2.14-t*.55)
+   g.lineTo(x+u*rad,y+rad*(v-.61+n*.024+.08*Math.sin(u*3-t*.4+n*.05)))
+  }
+  g.globalAlpha=.036+.087*Math.pow(Math.cos(n*.22-t*.48),8);g.lineWidth=n%7? .85:1.6;g.stroke()
+ }
+ g.restore()
  for(const [a,b,v] of dust){
   g.fillStyle='rgba(153,211,224,'+(.12+.26*v*(.5+.5*Math.sin(t*.68+12*a)))+')'
   g.fillRect((a*w+t*v*5)%w,((b+1)*h-t*v*2%h)%h,1.4*v,1.4*v)
@@ -142,7 +154,7 @@ function backdrop(){
  g.save();g.translate(x,y);g.scale(1,.34)
  for(let k=-22;k<=22;k++){
   const pos=(k+(t*.14)%1)*rad/6
-  g.strokeStyle='rgba(99,166,185,'+Math.max(0,.115-Math.abs(k)*.006)+')';g.lineWidth=1
+  g.strokeStyle='rgba(99,166,185,'+Math.max(0,.070-Math.abs(k)*.006)+')';g.lineWidth=1
   g.beginPath();g.moveTo(-w,pos);g.lineTo(w,pos);g.stroke()
   g.beginPath();g.moveTo(k*rad/6,-rad*1.65);g.lineTo(k*rad/5,rad*1.9);g.stroke()
  }
@@ -150,29 +162,35 @@ function backdrop(){
  shadow.addColorStop(0,'#000d');shadow.addColorStop(.62,'#01080cbb');shadow.addColorStop(1,'#0000')
  g.fillStyle=shadow;g.fillRect(-rad,-rad,2*rad,2*rad)
  function arc(r,a,b,color,width){g.beginPath();g.arc(0,0,r,a,b);g.strokeStyle=color;g.lineWidth=width;g.stroke()}
- arc(rad,0,7,'#71c5da66',1.8);arc(rad*.94,0,7,'#8acbd64f',1.4)
+ arc(rad,0,7,'#dce6e553',1.8);arc(rad*.94,0,7,'#a7c3c322',1.4)
  for(let j=0;j<144;j++){
   const angle=j*Math.PI/72+t*.025
-  arc(rad*1.035,angle,angle+.005,j%6?'#72b5c37d':'#a0e5ebbd',j%6?5:14)
+  arc(rad*1.035,angle,angle+.005,j%6?'#a9babe60':'#c2dddba6',j%6?5:14)
  }
- for(let j=0;j<3;j++)arc(rad,t*.092+2.094*j,t*.092+2.094*j+.39,j===0?'#ff7a3e':'#65d9ea',4.7)
+ for(let j=0;j<3;j++)arc(rad,t*.092+2.094*j,t*.092+2.094*j+.39,j===0?'#ff7a3e':'#a0cdc9',4.7)
+ for(let j=0;j<2;j++){
+  let phase=(t*.28+j*.5)%1
+  g.globalAlpha=(1-phase)*.18;arc(rad*(.8+phase*.48),0,7,j?'#ff8545':'#56e8ef',2)
+ }
  g.restore()
 }
 function render(){
  backdrop()
  if(!renderer)return
  const w=panel.clientWidth,h=panel.clientHeight
- const f=Math.max(326+explode*126,(338+explode*85)*h/w)
- if(gloss)gloss.roughness=.28+.06*Math.sin(t*.45)
+ const f=Math.max(256+explode*104,(320+explode*46)*h/w)
  camera.zoom=zoom;camera.setViewOffset(w,h,-px,-py,w,h)
  camera.left=-f*w/h/2;camera.right=-camera.left;camera.top=f/2;camera.bottom=-f/2;camera.updateProjectionMatrix()
  if(zoom===1)poseTime=t
- const az=.48+spin+.102*Math.sin(poseTime*.29),elev=.654+tilt+.36*open-.594*explode+.023*Math.sin(poseTime*.47)
- const center=25+explode*70
+ const az=.48+spin+.102*Math.sin(poseTime*.29),elev=.654+tilt+.29*open-.49*explode+.023*Math.sin(poseTime*.47)
+ const center=36+explode*70
  camera.position.set(600*Math.sin(az)*Math.cos(elev),center+600*Math.sin(elev),600*Math.cos(az)*Math.cos(elev));camera.lookAt(0,center,0)
- lid.position.set(0,open*112+explode*26,-open*340*(1-explode))
- lid.visible=open<.98||explode>.02
+ const lift=open*(1-explode)
+ lid.position.set(0,explode*138+lift*105,-lift*330)
+ lid.visible=lift<.98
  board.position.y=explode*71
+ leads.visible=open<.05
+ root.position.y=1.7*Math.sin(t*1.15)
  halo.scale.setScalar(15+drive*21+2*Math.sin(2*t));point.intensity=60+drive*180
  renderer.render(scene,camera)
  const ov=el('leaders'),g=ov.getContext('2d'),d=ov.width/w
@@ -180,20 +198,20 @@ function render(){
  if(zoom>1.3||w<488||Math.abs(spin)>.67||Math.abs(tilt)>.24||Math.abs(open-Math.round(open))>.025||Math.abs(explode-Math.round(explode))>.025)return
  function leader(pos,txt,right,top,accent){
   const v=new T.Vector3(...pos).project(camera),u=w*(1+v.x)/2,y=h*(1-v.y)/2
-  const bx=right?w*.97:w*.032,by=h*top,length=txt.length*6.5
+  const bx=right?w*.97:w*.032,by=h*top,length=txt.length*7.6
   if(y<35||y>h-32||Math.abs(u-bx)<length+22)return
   const corner=bx+(right?-1:1)*length
-  g.font='11px Consolas,monospace';g.textAlign=right?'right':'left'
+  g.font='12px Consolas,monospace';g.textAlign=right?'right':'left'
   g.fillStyle=accent;g.fillText(txt,bx,by-6)
   g.beginPath();g.arc(u,y,3,0,7);g.fill()
   g.beginPath();g.moveTo(bx,by);g.lineTo(corner,by);g.lineTo(u,y);g.strokeStyle=accent+'99';g.lineWidth=1;g.stroke()
  }
- if(!mode){leader([-61,53,90],'NTC BEAD',false,.67,'#ff9861');leader([101,14,-75],'USB',true,.35,'#9beaf4')}
- if(mode===1){leader([-52,18,1],'ZERO PCB',false,.48,'#ff9861');leader([50,12,-75],'RA6E2',true,.31,'#9beaf4')}
- if(mode===2){leader([-60,85,1],'CARRIER',false,.50,'#ff9861');leader([100,196,18],'LID',true,.32,'#9beaf4')}
+ if(!mode){leader([-73,36,66],'NTC BEAD',false,.67,'#ff9861');leader([9,67,21],'SFM-27',true,.35,'#9beaf4')}
+ if(mode===1){leader([-52,34,-60],'HS4001',false,.48,'#ff9861');leader([19,36,-42],'RA6E2',true,.31,'#9beaf4')}
+ if(mode===2){leader([-58,106,-23],'DA16600',false,.50,'#ff9861');leader([15,23,7],'POWER BANK',true,.32,'#9beaf4')}
 }
 function draw(ts){
- if(!document.hidden&&(dirty||motion)&&(!stamp||ts-stamp>=31)){
+ if(inView&&!document.hidden&&(dirty||motion)&&(!stamp||ts-stamp>=31)){
   const dt=Math.min(300,ts-stamp)*.001;stamp=ts
   if(motion)t+=dt
   if(tour){
@@ -214,7 +232,7 @@ const tabs=[...document.querySelectorAll('#views button')]
 function setMode(j){
  mode=j;spin=tilt=0;setZoom(1);dirty=true
  tabs.forEach((b,k)=>b.setAttribute('aria-pressed',j===k))
- el('annotation').textContent=['NTC highlight follows measured drive','Board positions are fit references','Removable lid and electronics layer'][j]
+ el('annotation').textContent=['NTC highlight follows measured drive','Direct PMOD connections','Power bank, stands, boards and deck'][j]
  if(!renderer)el('still').src=window.frames3d[j]
 }
 function stopTour(){tour=false;el('tour').textContent='▷　Tour'}
@@ -224,7 +242,7 @@ el('tour').onclick=()=>{
 }
 tabs.forEach((b,j)=>b.onclick=()=>{stopTour();setMode(j)})
 el('zero').onclick=()=>{stopTour();setMode(mode)}
-function setMotion(v){motion=v;if(!motion)stopTour();dirty=true;el('motion').setAttribute('aria-pressed',v);el('motion').textContent=v?'Motion on':'Motion off'}
+function setMotion(v){motion=v;document.body.classList.toggle('still',!v);if(!motion)stopTour();dirty=true;el('motion').setAttribute('aria-pressed',v);el('motion').textContent=v?'Motion on':'Motion off'}
 el('motion').onclick=()=>setMotion(!motion)
 pref.onchange=()=>setMotion(!pref.matches)
 setMotion(motion)

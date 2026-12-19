@@ -1,6 +1,6 @@
 # ThermoSeal inspection preview
 
-Open Cinema.html directly. It contains the model, controls and all nine Stage 3A recordings. Tour.mp4 shows the animated views and an inspection example. It is a recorded-data preview. Firmware, sensor telemetry and live alarms are outside this build.
+Open Cinema.html directly. It contains the model, controls and all nine Stage 3A recordings. The Tour button shows R22. Tour.mp4, Diagnostics.png and Inspection.png are historical. Monitoring opens the separate bench console. Local files support replay and import. Live telemetry needs the monitor server and /data. The 3D view uses recorded drive values. Physical fit is pending.
 
 ## Inspect
 
@@ -12,4 +12,4 @@ The five diagnostic fields describe the recording at the playback cursor. The wi
 
 ## Rebuild in this workspace
 
-Run python make.py from this directory using the existing build dependencies. To regenerate the mesh, run Blender in background mode on the Stage 3A .blend with mesh.py from the repository. The bundle uses Three.js 0.170.0 and esbuild installed by npm ci in rev05/cinema/. The HTML contains the Three.js license. Python scripts test_ui.py and verify_zoom.py use Playwright Chromium. capture.py uses imageio-ffmpeg for the video.
+Run python make.py from this directory using the existing build dependencies. To regenerate the mesh, run Blender in background mode on ../../hardware/R22/ThermoSeal-R22.blend with mesh.py from the repository. The bundle uses Three.js 0.170.0 and esbuild installed by npm ci in rev05/cinema/. The HTML contains the Three.js license. Python scripts test_ui.py and verify_zoom.py use Playwright Chromium. capture.py uses imageio-ffmpeg for the video.

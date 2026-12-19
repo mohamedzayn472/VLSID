@@ -9,7 +9,8 @@ with sync_playwright() as pw:
     errors=[]
     page.on('pageerror',lambda e:errors.append(str(e)))
     page.goto(Path('Cinema.html').resolve().as_uri())
-    page.wait_for_timeout(380)
+    page.evaluate("document.fonts.ready")
+    page.wait_for_timeout(1800)
     assert page.evaluate('document.querySelector("#field").hidden')==disabled
     assert page.inner_text('#motion')=='Motion off'
     hash1=page.evaluate("document.querySelector('#atmos').toDataURL()")

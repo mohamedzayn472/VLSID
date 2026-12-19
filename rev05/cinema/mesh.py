@@ -1,27 +1,35 @@
-"""Bake world-space geometry from the Rev05 design. The input scene stays read-only."""
-import bpy as b,struct,json,base64,collections
+"""Run Blender on hardware/R22/ThermoSeal-R22.blend with -b and -P mesh.py."""
+import bpy,base64,struct,json
 from pathlib import Path
-s=b.context.scene
-s.frame_set(1)
-pack=collections.defaultdict(bytearray)
-for o in list(s.objects):
- if o.name.startswith(('01-Chassis','02-Lid','06-Buffer')):
-    m=o.modifiers.new('Soft edge','BEVEL');m.width=.42;m.segments=3;m.limit_method='ANGLE'
-graph=b.context.evaluated_depsgraph_get()
-for o in s.objects:
- if o.type not in ('MESH','FONT'):continue
- obj=o.evaluated_get(graph)
- mesh=obj.to_mesh()
- mesh.transform(o.matrix_world)
+from mathutils import Vector
+from collections import defaultdict
+here=Path(__file__).resolve().parent
+pack=defaultdict(bytearray)
+scene=bpy.context.scene
+for o in list(scene.objects):
+ if o.type!='MESH' or o.name.startswith('Plane'): continue
+ n=o.name
+ group=o.users_collection[0].name[:2]
+ if 'route' in n and not n.startswith('USB') or n.startswith('Probe'): layer=3
+ elif group=='04': layer=1
+ elif group=='02' and not n.startswith(('NTC','Stand tape','Bank tape','Foam','Sensor pad','Radio pad')): layer=2
+ else: layer=0
+ mat=o.active_material.name[:6]
+ buf=pack[layer,mat]
+ mesh=o.data
  mesh.calc_loop_triangles()
- layer=1 if o.location.z>=57 else 0 if o.name.startswith(('Pipe','Centre','01-','Sensor','MF52','Movable')) else 2
- mat=o.active_material.name
- buf=pack[(layer,mat)]
+ coords=[]
+ for v in mesh.vertices:
+  x,y,z=o.matrix_world @ v.co
+  coords.append(struct.pack('<hhh',round((x-113)*100),round(z*100),round((46-y)*100)))
  for tri in mesh.loop_triangles:
-    for v in tri.vertices:
-        x,y,z=mesh.vertices[v].co
-        buf.extend(struct.pack('<hhh',round((x-90)*100),round(z*100),round((79-y)*100)))
- obj.to_mesh_clear()
-out=[[a,m,base64.b64encode(buf).decode()] for (a,m),buf in pack.items()]
-Path(__file__).with_name('mesh.json').write_text(json.dumps(out))
-print('triangles',sum(len(x)//18 for x in pack.values()))
+  for idx in tri.vertices:buf.extend(coords[idx])
+ o.hide_render=layer==3
+ o.location.z+=[0,138,71,0][layer]
+(here/'mesh.json').write_text(json.dumps([[k,m,base64.b64encode(v).decode()] for (k,m),v in sorted(pack.items())]))
+cam=scene.camera
+cam.location=(315,-324,301)
+cam.rotation_euler=(Vector((112,46,105))-cam.location).to_track_quat('-Z','Y').to_euler()
+cam.data.ortho_scale=406
+scene.render.filepath=str(here/'r22/Exploded.png')
+bpy.ops.render.render(write_still=True)

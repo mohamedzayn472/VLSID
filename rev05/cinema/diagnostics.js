@@ -41,3 +41,4 @@ $('#explain').onclick=()=>{
  $('#methods').showModal()
 }
 $('#dismiss').onclick=()=>$('#methods').close()
+

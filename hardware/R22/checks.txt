@@ -1,0 +1,35 @@
+01-Base-R22   [180. 128.  50.] mm   134.2 cm3
+08-Module-stand   [ 24.  108.   25.6] mm   8.7 cm3
+07-RA6E2-stand   [ 45.  108.   25.6] mm   13.2 cm3
+02-Open-deck-R22   [180. 128.   9.] mm   33.3 cm3
+05-Pipe   [ 26.  26. 174.] mm   28.5 cm3
+06-Saddle-print-two   [12. 36. 36.] mm   6.7 cm3
+External cable radius 32.16 mm, free run 127.8 mm, total with modeled boots 175.8 mm
+Bank [[32.0, 16.0, 3.4], [172.0, 86.0, 23.4]]
+Output plug [[172.25, 23.5, 6.0], [200.25, 43.5, 18.0]]
+BGK [[91.0, 61.0, 32.0], [176.0, 114.0, 33.6]]
+HS4001 [[49.0, 96.0, 32.0], [84.0, 116.0, 33.6]]
+DA16600 [[31.0, 59.0, 32.0], [84.0, 79.0, 33.6]]
+J8 plug [[177.0, 86.63, 30.35], [197.0, 100.63, 39.35]]
+0-PCB [[18.0, 5.0, 61.0], [88.0, 55.0, 62.6]]
+Continuous Y20-108 Z3-44 opening, centre access and all four corner posts checked
+joined kit drop checked
+solder tails front checked
+solder tails rear checked
+USB approach checked
+front USB-A sweep checked
+rear USB-A sweep checked
+A1 J6.2 open from top
+A0 J6.1 open from top
+GND J2.6 open from top
+3V3 J2.4 open from top
+P104 J4.21 open from top
+OLED optional board checked
+OLED leads checked
+J8 plug sweep checked
+BGK underside 2.4 + 1 + 25.6 + 3 = 32 mm
+HS4001 underside 2.4 + 1 + 25.6 + 3 = 32 mm
+DA16600 underside 2.4 + 1 + 25.6 + 3 = 32 mm
+J8 centre estimated 34.85. Plug height 12 gives 25.85 mm lower gap and 3.15 mm upper gap.
+No overlap above 0.01 mm3 against printed solids. Bank insertion before bridge passed.
+Solid rail 88 x 2.6 x 6. No vertical supports.

@@ -1,10 +1,10 @@
-# Rev05 working files
+# R22 dashboard and Stage 3A recordings
 
 Start with the [current handoff](../RESUME.md). The [3D inspection dashboard](cinema/Cinema.html) is the active preview. The [original signal viewer](stage3a/Preview.html) is the fallback. Both run offline with the same 13,500 pairs. Open the files locally after cloning. No server or board is needed.
 
 ![Inspection dashboard](cinema/Exterior.png)
 
-[Zoom and pan](cinema/Inspection.png) · [Diagnostics](cinema/Diagnostics.png) · [Mobile](cinema/Mobile.png) · [Tour](cinema/Tour.mp4) · [Shooting script](stage3a/media/Script.pdf) · [Cinema shot changes](FILMING.md)
+[Zoom and pan](cinema/Inspection.png) · [Diagnostics](cinema/Diagnostics.png) · [Mobile](cinema/Mobile.png) · [Historical tour](cinema/Tour.mp4) · [Shooting script](stage3a/media/Script.pdf) · [Cinema shot changes](FILMING.md)
 
 ## Rebuild the dashboard
 
@@ -18,7 +18,7 @@ python make.py
 python ../check_recordings.py
 ```
 
-The checked-in mesh.json is extracted from the [H017 Blender model](stage3a/hardware/ThermoSeal-Rev05-H017.blend). The [measurement series](stage3a/runs.json) contains the bench labels, summary statistics and arrays of timestamp in microseconds, A0 and A1. The dashboard build combines these with stage.js, layout.html, diagnostics.js, style.css, monitor.css and the shared viewer logic in stage3a/instrument.js. Inspect the resulting Cinema.html after changes. The earlier viewer is a separate bundled file. Regenerate both for measurement changes. The original ZIP is needed only to repeat the full archive audit using stage3a/build_preview.py with its path as an argument.
+The checked-in mesh.json comes from the [R22 Blender assembly](../hardware/R22/ThermoSeal-R22.blend). The [measurement series](stage3a/runs.json) contains the bench labels, summary statistics and arrays of timestamp in microseconds, A0 and A1. The dashboard build combines these with stage.js, layout.html, diagnostics.js, style.css, monitor.css and the shared viewer logic in stage3a/instrument.js. Inspect the resulting Cinema.html after changes. The earlier viewer is a separate bundled file. Regenerate both for measurement changes. The original ZIP is needed only to repeat the full archive audit using stage3a/build_preview.py with its path as an argument.
 
 For optional browser tests, from rev05/cinema run the following. The inspection test refreshes screenshots, so check the working tree afterward.
 

@@ -1,4 +1,15 @@
-# Resume ThermoSeal · 15 December 2026
+# ThermoSeal · VLSID 2027 Design Contest
+
+## R22 enclosure and dashboard · 19 December 2026
+
+The team reports the circuit assembled and undergoing a final recheck. Zero PCB soldering and the printed base fit are pending. The [offline dashboard](rev05/cinema/Cinema.html) now shows R22 in exterior, service and exploded views. Download the HTML and open it locally. The nine H017 recordings remain unchanged. They predate this enclosure.
+
+[Print files and fit checks](hardware/R22/README.md) · [Full-size A4 drawings](hardware/R22/R22-dimensioned-sketch.pdf) · [Dashboard setup](rev05/README.md)
+
+![R22 inspection dashboard](rev05/cinema/Exterior.png)
+
+## Previous handoff · 15 December 2026
+
 
 **Current decision** — continue the dashboard review and offline H018 integration in parallel. The teammate owns core firmware. Keep the installed H017 Rev 2 P3 fixture unchanged, with N03 in place. The last teammate report says no additional flashing, provisioning, enrollment or circuit modification. Reconfirm that state before any bench work.
 
