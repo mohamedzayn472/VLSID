@@ -20,7 +20,7 @@ This is the source release for the 20 December 2026 demonstration. It combines H
 
 ![Passive circuit](divider.png)
 
-Connect A0 to P000 and A1 to P001. Use a common ground, 100 nF from each ADC node to ground and 10 µF across the supply. Leave the MCP6002 and P014 DAC jumper disconnected. Plug DA16600 into PMOD1 and HS4001 into PMOD2. DIP 3 gates D3/P408 through 470 Ω to the buzzer. See report pages 5–8 for the BOM and pin assignments.
+Connect A0 to P000 and A1 to P001. Use a common ground, 100 nF from each ADC node to ground and 10 µF across the supply. Leave the MCP6002 and P014 DAC jumper disconnected. Plug DA16600 into PMOD1 and HS4001 into PMOD2. DIP 3 gates D3/P408 through 470 Ω to the buzzer. See report pages 6–9 for the BOM and pin assignments.
 
 | Switches on | Demonstration | Expected observation |
 | --- | --- | --- |

@@ -12,7 +12,7 @@ A frozen display can hide a disconnected sensor or a replayed message. **ThermoS
 | :--- | :--- | :--- |
 | 119 readings and 233 faults over four sessions | Normal update interval, down from ≈ 50 s | A restart reused a retired boot ID |
 
-The [12-page report](H021/ThermoSeal-433.pdf), [measurement table](H021/evidence.csv) and [dashboard captures](docs/README.md#dashboard-views) can all be read here without a board or software installation.
+The [14-page report](H021/ThermoSeal-433.pdf), [measurement table](H021/evidence.csv) and [dashboard captures](docs/README.md#dashboard-views) can all be read here without a board or software installation.
 
 ## Architecture
 
@@ -74,7 +74,7 @@ The team demonstrated a **power-bank-operated breadboard prototype**. The R22 en
 
 | Material | Where to look |
 | --- | --- |
-| Final contest report | [Design and circuit, pp. 4–7 · Tests and results, pp. 8–11 · Conclusion and sources, p. 12](H021/ThermoSeal-433.pdf) |
+| Final contest report | [Design and circuit, pp. 4–8 · Tests and results, pp. 9–13 · Conclusion and sources, p. 14](H021/ThermoSeal-433.pdf) |
 | Evidence | [Results guide](docs/README.md) · [Selected hardware readings](H021/evidence.csv) · [Software checks](docs/offline-checks.txt) |
 | Implementation | [H021 Rev 2](H021/README.md) · [Secure firmware](H021/firmware_s/src/demo_secure.c) · [Non-Secure application](H021/firmware_ns/src/demo_headers/demo_ns.inc) · [Receiver](H021/host/h021_authenticated_receiver.py) |
 | Mechanical design | [Assembly guide](hardware/R22/Guide.md) · [Print files](hardware/R22/Individual/) · [Component placement](hardware/R22/Placement.png) |
