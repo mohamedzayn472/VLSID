@@ -1,30 +1,84 @@
-# ThermoSeal · VLSID 2027 Design Contest
+![ThermoSeal — authenticated thermal monitoring and sensor fault detection. Team Hexenzirkel, VLSID 2027 entry 433. Proposed R22 enclosure.](docs/figures/cover.jpg)
 
-**Team Hexenzirkel · Submission 433 · 20 December 2026**
+<p align="center">
+  <a href="H021/ThermoSeal-433.pdf"><strong>Report PDF</strong></a>　 · 　<a href="#architecture">Architecture</a>　 · 　<a href="docs/README.md">Results</a>　 · 　<a href="#dashboard">Dashboard</a>　 · 　<a href="hardware/R22/README.md">Enclosure</a>
+</p>
 
+**The pipe monitor reads 27 °C. Is that a fresh measurement?**
+
+A frozen display can hide a disconnected sensor or a replayed message. **ThermoSeal** compares pipe and air temperatures, sounds a local alarm and sends an authenticated reading over Wi-Fi. When the probe disconnects, the board sends a fault. When an old message returns, the receiver rejects it and keeps the last accepted reading.
+
+| 352 accepted | ≈ 2.75 s | 18 rejected |
+| :--- | :--- | :--- |
+| 119 readings and 233 faults over four sessions | Normal update interval, down from ≈ 50 s | A restart reused a retired boot ID |
+
+The [12-page report](H021/ThermoSeal-433.pdf), [measurement table](H021/evidence.csv) and [dashboard captures](docs/README.md#dashboard-views) can all be read here without a board or software installation.
+
+## Architecture
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/figures/signal-path.png">
+  <img src="docs/figures/signal-path.gif" alt="N03 probe to Secure acquisition and HMAC, then the Non-Secure alarm and Wi-Fi application, followed by the Ubuntu receiver. The HS4001 supplies the Non-Secure application.">
+</picture>
+
+The **Renesas BGK-RA6E2** runs two applications on one Arm Cortex-M33. TrustZone separates the probe acquisition and authentication key from the code that handles the radio.
+
+1. **Measure.** Two ADC inputs read the passive thermistor divider. The Secure application captures 96 sample pairs, or reports a failed acquisition.
+2. **Authenticate.** Secure firmware adds a boot ID and sequence number, then computes an HMAC-SHA256 tag. A narrow gateway passes the completed record to the Non-Secure application.
+3. **Warn locally.** The board compares the probe with the HS4001 air temperature. A difference of 3 °C triggers a warning and 8 °C triggers an alarm. The buzzer runs before the DA16600 attempts transmission.
+4. **Verify.** The receiver checks the tag and session history before updating the display. A valid fault clears the probe value. A rejected message leaves the last accepted value intact.
+
+[Block diagram](H021/architecture.png) · [Circuit schematic](H021/divider.png) · [Firmware and receiver](H021/README.md) · [Static signal path](docs/figures/signal-path.png)
+
+## What happened on the bench
+
+| Trial | Measured outcome |
+| --- | --- |
+| Physical warming | At 3.553 °C above ambient, the buzzer warned. The next reading was 2.338 °C above ambient and the warning cleared. |
+| Open circuit | The probe value disappeared. The receiver still displayed 27.34 °C air temperature and 60.3% relative humidity. |
+| Alarm simulation | Two parallel resistors measured 2,345 Ω, equivalent to 43.207 °C. The buzzer sounded for one second without heating the pipe. |
+| Power cycle | The board reused a retired boot ID. All 18 messages passed authentication but failed freshness, blocking new updates. |
+
+In [nine offline checks](docs/offline-checks.txt), the receiver rejected a duplicate, detected a changed message and accepted a later valid reading. The hardware restart above was accidental. A deliberate live duplicate test remains pending.
+
+**What the tag proves.** It protects the record against modification in transit. A fixed resistor or a loose probe can still produce a plausible temperature. The HS4001 readings enter through Non-Secure code, and the wireless payload is unencrypted.
+
+[See the session totals, timing comparison and offline checks →](docs/README.md)
+
+## Dashboard
+
+[![The original R22 dashboard with the 3D assembly, probe selection, ADC readings and signal timeline](docs/figures/dashboard.jpg)](docs/figures/dashboard.jpg)
+
+The **R22 dashboard** above replays an earlier H017 probe experiment. Its 50 Hz label describes ADC sampling. The H021 wireless prototype sends one normal report about every 2.75 seconds. The [analysis view](H021/R22-analysis.png) shows the open circuit at trial 6 and recovery at trial 7.
+
+[Full dashboard analysis](H021/R22-analysis.png) · [Recorded 3D tour](rev05/cinema/Tour.mp4) · [H021 receiver with synthetic packets](H021/preview.png)
+
+## Where it could be used
+
+- **Pipework and HVAC.** Compare a pipe or heat exchanger with room air and flag an unexpected temperature difference near the equipment.
+- **Cold storage.** Distinguish a missing probe from an old reading during transport. Product-specific absolute limits and calibration would be needed because the air and product may warm together.
+- **Electrical enclosures.** Monitor a contact point relative to cabinet air. A local buzzer can warn a technician even when the receiver is unavailable.
+
+## What comes next
+
+The team demonstrated a **power-bank-operated breadboard prototype**. The R22 enclosure is a CAD design. Physical fit, perfboard operation and calibrated accuracy remain open.
+
+| Priority | Next experiment |
+| --- | --- |
+| Reliable restarts | Test a persistent boot counter across complete power loss and interrupted writes. Retain the receiver’s replay checks. |
+| Wi-Fi recovery | Start with the hotspot available, delayed and interrupted. Measure time to the first accepted frame and record where each failed connection stopped. |
+| Measurement quality | Compare N03 with a reference thermometer across temperatures and mounting positions. Test a loose contact and a fixed resistor under controlled warming. |
+| Mechanical integration | Check the [R22 drawings](hardware/R22/R22-dimensioned-sketch.pdf), cable clearance, probe contact and airflow. Repeat the breadboard trials after assembly. |
+
+## Submission materials
+
+| Material | Where to look |
+| --- | --- |
+| Final contest report | [Design and circuit, pp. 4–7 · Tests and results, pp. 8–11 · Conclusion and sources, p. 12](H021/ThermoSeal-433.pdf) |
+| Evidence | [Results guide](docs/README.md) · [Selected hardware readings](H021/evidence.csv) · [Software checks](docs/offline-checks.txt) |
+| Implementation | [H021 Rev 2](H021/README.md) · [Secure firmware](H021/firmware_s/src/demo_secure.c) · [Non-Secure application](H021/firmware_ns/src/demo_headers/demo_ns.inc) · [Receiver](H021/host/h021_authenticated_receiver.py) |
+| Mechanical design | [Assembly guide](hardware/R22/Guide.md) · [Print files](hardware/R22/Individual/) · [Component placement](hardware/R22/Placement.png) |
+| Design history | [Original proposal](VLSID_Report.pdf) · [H017 measurements](rev05/stage3a/results.csv) · [Earlier milestones](HISTORY.md) |
+
+**Team Hexenzirkel** · Chennai Institute of Technology<br>
 F Mohamed Zayn Ismail, Rohan Kishore P, Shathish K and Aswin Annamalai M
-
-ThermoSeal monitors a surface with an NTC probe and compares it with ambient air. A disconnected probe produces an authenticated fault. A repeated packet produces a rejection while the dashboard retains the last accepted measurement. The Renesas BGK-RA6E2 makes the audible decision locally and sends HMAC-SHA256 records through a DA16600.
-
-[Read the design report](H021/ThermoSeal-433.pdf) · [Build and run H021 Rev 2](H021/README.md) · [Bench observations](H021/evidence.csv) · [R22 CAD and print files](hardware/R22/README.md)
-
-![Secure and Non-Secure data flow](H021/architecture.png)
-
-The team recorded **352 accepted frames** across four sessions. There were 99 normal measurements, two physical warming warnings, 18 simulated high-temperature alarms and 233 open-probe faults. Normal updates took about **2.75 seconds**. A later restart reused a retired session and 18 additional records were rejected. Cold-start uniqueness and Wi-Fi recovery remain unresolved.
-
-## Run an offline demonstration
-
-From a full checkout with Python 3.11 or newer, run the following commands and open [the local dashboard](http://127.0.0.1:8091/).
-
-```sh
-python3 -B H021/tools/h021_demo_harness.py --verify-only
-python3 -B H021/tools/preview.py
-```
-
-The preview uses synthetic duplicates and the R22 CAD model. [Live setup](H021/README.md#receive-from-an-already-provisioned-board) requires a provisioned board and matching private state. The public rebuild has not been flashed. The breadboard demonstration used a passive divider. Physical probe identity, industrial calibration and enclosure fit remain unverified.
-
-## Earlier work
-
-[December 19 and earlier project log](HISTORY.md) · [H017 recordings](rev05/stage3a/results.csv) · [Recorded 3D viewer](rev05/README.md)
-
-The original proposal, H017 diagnostics, H018 planning and historical firmware remain available for comparison. Use the H021 directory for the current demo.

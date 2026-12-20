@@ -1,0 +1,41 @@
+ThermoSeal H021 offline verification
+Source revision 5f3f8eb   /   Python 3.12.14
+Synthetic data and simulated transition fixtures only.
+
+$ python -B H021/tools/h021_demo_harness.py --verify-only
+TEST_A1: PASS (AUTHENTICATED)
+TEST_A2: PASS (REPLAY_DETECTED)
+TEST_A3: PASS (HMAC_MISMATCH)
+TEST_A4: PASS (AUTHENTICATION_FAILED_DIFF_DEVICE)
+TEST_A4B: PASS (HMAC_MISMATCH_SAME_DEVICE_WRONG_KEY)
+TEST_A5: PASS (REBOOT_FRESHNESS)
+TEST_A6: PASS (RECOVERY_AUTHENTICATED)
+TEST_A7: PASS (AUTHENTICATED_TSF2_SENSOR_FAULT)
+TEST_A8: PASS (RECEIVER_RESTART_PERSISTENCE_ONLY; OFFLINE_HARDWARE_PENDING)
+
+$ python -B -m unittest discover -v -s H021/tests
+test_competition_a1_to_a8_and_trusted_preservation (test_h021_auth_suite.TestH021AuthSuite.test_competition_a1_to_a8_and_trusted_preservation) ... ok
+test_replay_state_fail_closed_and_first_init (test_h021_auth_suite.TestH021AuthSuite.test_replay_state_fail_closed_and_first_init) ... ok
+test_warming_substitution_and_tcp_restart_persistence (test_h021_auth_suite.TestH021AuthSuite.test_warming_substitution_and_tcp_restart_persistence) ... ok
+test_wire_sizes_and_key_redaction (test_h021_auth_suite.TestH021AuthSuite.test_wire_sizes_and_key_redaction) ... ok
+test_wrong_key_same_device_id_rejected (test_h021_auth_suite.TestH021AuthSuite.test_wrong_key_same_device_id_rejected) ... ok
+test_h021_rev1_to_rev2_and_rollback_to_h020 (test_h021_rev2_suite.TestH021Rev2Suite.test_h021_rev1_to_rev2_and_rollback_to_h020) ... ok
+test_wifi_at_trtrm_fix_and_fast_cadence_sources (test_h021_rev2_suite.TestH021Rev2Suite.test_wifi_at_trtrm_fix_and_fast_cadence_sources) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 3.628s
+
+OK
+
+$ python -B -m unittest discover -v -s H021/profiles/tests
+test_all_profiles_accept_nonzero_boot_id_and_reject_nonzero_0x20001698 (test_h021_tp_rev2_1.TestBusyFlagAddress.test_all_profiles_accept_nonzero_boot_id_and_reject_nonzero_0x20001698) ... ok
+test_profile1_and_profile2_tokens_and_install (test_h021_tp_rev2_1.TestProfile1And2TokensAndCore.test_profile1_and_profile2_tokens_and_install) ... ok
+test_all_seven_classifications (test_h021_tp_rev2_1.TestProfile1ClassifyFlashState.test_all_seven_classifications) ... ok
+test_failed_attempt_evidence_validation (test_h021_tp_rev2_1.TestProfile3InterruptedRecovery.test_failed_attempt_evidence_validation) ... ok
+test_negative_states_refused_without_flash_write (test_h021_tp_rev2_1.TestProfile3InterruptedRecovery.test_negative_states_refused_without_flash_write) ... ok
+test_positive_interrupted_states_restore_rev1 (test_h021_tp_rev2_1.TestProfile3InterruptedRecovery.test_positive_interrupted_states_restore_rev1) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.311s
+
+OK

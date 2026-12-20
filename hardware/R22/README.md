@@ -1,5 +1,11 @@
 # ThermoSeal R22
 
+[Project overview](../../README.md) · [Contest report](../../H021/ThermoSeal-433.pdf) · [H021 results](../../docs/README.md)
+
+The views below are design renders. The team tested the electronics on a breadboard.
+
+![R22 enclosure concept](Product.png)
+
 The 180 × 128 × 50 mm base holds a 140 × 70 × 20 mm power bank beneath two stands. Both PMOD modules attach directly to the RA6E2. The adhesive deck carries the 70 × 50 mm zero PCB and buzzer, with space for an optional OLED.
 
 ![Component layout](Placement.png)

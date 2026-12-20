@@ -1,8 +1,10 @@
-> **Historical notes.** See the [20 December H021 Rev 2 handoff](../H021/README.md) for the current circuit, dashboard and tests. The steps below describe earlier revisions.
-
 # R22 dashboard and Stage 3A recordings
 
-Start with the [current handoff](../RESUME.md). The [3D inspection dashboard](cinema/Cinema.html) is the active preview. The [original signal viewer](stage3a/Preview.html) is the fallback. Both run offline with the same 13,500 pairs. Open the files locally after cloning. No server or board is needed.
+[Project overview](../README.md) · [Contest report](../H021/ThermoSeal-433.pdf) · [H021 results](../docs/README.md)
+
+This viewer replays H017 Stage 3A data. The H021 results are documented separately.
+
+The [3D inspection dashboard](cinema/Cinema.html) is the active preview. The [original signal viewer](stage3a/Preview.html) is the fallback. Both run offline with the same 13,500 pairs. Open the files locally after cloning. No server or board is needed.
 
 ![Inspection dashboard](cinema/Exterior.png)
 
