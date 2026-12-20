@@ -47,11 +47,11 @@ In [nine offline checks](docs/offline-checks.txt), the receiver rejected a dupli
 
 ## Dashboard
 
-[![The original R22 dashboard with the 3D assembly, probe selection, ADC readings and signal timeline](docs/figures/dashboard.jpg)](docs/figures/dashboard.jpg)
+[![R22 dashboard analysis showing temperature, resistance, ADC traces and the fault timeline](H021/R22-analysis.png)](H021/R22-analysis.png)
 
 The **R22 dashboard** above replays an earlier H017 probe experiment. Its 50 Hz label describes ADC sampling. The H021 wireless prototype sends one normal report about every 2.75 seconds. The [analysis view](H021/R22-analysis.png) shows the open circuit at trial 6 and recovery at trial 7.
 
-[Full dashboard analysis](H021/R22-analysis.png) · [Historical CAD tour](rev05/cinema/Tour.mp4) · [H021 receiver with synthetic packets](H021/preview.png)
+[Dashboard overview](docs/figures/dashboard.jpg) · [Historical CAD tour](rev05/cinema/Tour.mp4) · [H021 receiver with synthetic packets](H021/preview.png)
 
 ## Where it could be used
 
