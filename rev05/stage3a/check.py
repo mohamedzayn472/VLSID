@@ -10,16 +10,16 @@ with sync_playwright() as w:
  page.on('pageerror',lambda err:errors.append(err))
  page.goto((p/'Preview.html').as_uri())
  page.wait_for_timeout(200)
- page.screenshot(path=str(p/'media/desk.png'),full_page=True)
- im=Image.open(p/'media/desk.png');im.thumbnail((940,700));im.save(p/'build/small.png')
+ page.screenshot(path=str(p/'build/desk.png'),full_page=True)
+ im=Image.open(p/'build/desk.png');im.thumbnail((940,700));im.save(p/'build/small.png')
  for width in [375,550,660,861,1024,1440]:
     page.set_viewport_size({'width':width,'height':850})
     assert page.evaluate('document.documentElement.scrollWidth')<=width,width
-    if width==375:page.screenshot(path=str(p/'media/mobile.png'),full_page=True)
+    if width==375:page.screenshot(path=str(p/'build/mobile.png'),full_page=True)
  page.set_viewport_size(dict(width=1366,height=768))
  page.wait_for_timeout(120)
  assert page.locator('#play').bounding_box()['y']<720
- page.screenshot(path=str(p/'media/laptop.png'))
+ page.screenshot(path=str(p/'build/laptop.png'))
  page.click('#res')
  for n in range(3):
     page.locator('.specimen').nth(n).click()

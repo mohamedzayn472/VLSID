@@ -67,8 +67,6 @@ JLinkLog*.log
 /rev05/*.jsonl
 /rev05/*.sqlite*
 # H021 local secrets, images and receiver state
-*.key
-*.pem
 *.p12
 *.pfx
 *.bin
@@ -76,11 +74,7 @@ JLinkLog*.log
 *.hex
 *.srec
 *.map
-*.o
 *.pyc
-__pycache__/
-.venv/
-.env
 .env.*
 private/
 secrets/

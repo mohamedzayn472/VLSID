@@ -60,6 +60,21 @@ The normal reporting rate improved by about **18.2×**. These are intervals betw
 
 [Receiver logic](../H021/host/h021_authenticated_receiver.py) · [Offline harness](../H021/tools/h021_demo_harness.py) · [Firmware build and recovery notes](../H021/README.md#rebuild-without-programming)
 
+## How the design changed
+
+The [original proposal](https://github.com/mohamedzayn472/VLSID/blob/330861bf1c6b8631dd88d94acb3f20531cee373c/VLSID_Report.pdf) asked whether changing the electrical excitation could help identify the thermistor. The team recorded three cycles on each of three labelled probes. A nearest-mean comparison separated those nine recordings within that small set. It did not establish how an unknown substitute would behave.
+
+The final H021 demonstration uses a fixed rail and passive divider. It detects an open circuit and authenticates the resulting fault or measurement record. A fixed resistor can still imitate the expected voltage. The optional warming check needs a known heat stimulus and cannot prove probe identity.
+
+| Processing location | Work performed |
+| --- | --- |
+| RA6E2 Secure | Capture ADC pairs, assign session and sequence fields, authenticate the measurement or fault. |
+| RA6E2 Non-Secure | Read the HS4001, request a capture, calculate the local verdict, drive the buzzer and send the frame. |
+| DA16600 | Carry TCP traffic over the local Wi-Fi connection. |
+| Ubuntu laptop | Verify HMAC and freshness, retain session state, derive the displayed values, run the optional warming check and serve the dashboard. |
+
+The power bank supplies the board. The laptop provides the hotspot. No external cloud service performs the analysis. See the [circuit](../H021/divider.png) and [gateway diagram](../H021/architecture.png).
+
 ## Dashboard views
 
 **Assembly and probe trace.** The [overview](figures/dashboard.jpg) shows the original R22 dashboard with recorded H017 N03 data. Its 3D view represents the proposed mount. The [archived measurements](../rev05/stage3a/results.csv) predate the current passive circuit.

@@ -27,16 +27,10 @@ The Rev06 plan uses J2-4 for 3V3, J2-6 for GND, J6-1 for A0, J6-2 for A1 and J4-
 
 ## Printing
 
-Use the two 3MF projects separately at 100%. Creality Print 7.3 estimated 5 h 11 min and 139.58 g for plate 1 (base, module stand, pipe, two saddles) and 1 h 34 min and 32.45 g for plate 2 (deck and RA6E2 stand). The saved Ender-3 V3 KE profile uses CR-ABS, 0.4 nozzle and 0.20 layers. Match the actual material. Check the pipe brim. The plate STLs are alternatives. The test parts are separate. No G-code is included.
+Use the two 3MF projects separately at 100%. Creality Print 7.3 estimated 5 h 11 min and 139.58 g for plate 1 (base, module stand, pipe, two saddles) and 1 h 34 min and 32.45 g for plate 2 (deck and RA6E2 stand). The saved Ender-3 V3 KE profile uses CR-ABS, 0.4 nozzle and 0.20 layers. Match the actual material. Check the pipe brim. The [seven individual parts](Individual/) are an alternative to the two plate projects. The test parts are separate. No G-code is included.
 
 R22 has no vertical supports in the port opening. The 6 mm top strip bridges 88 mm unsupported. It may sag or fail during printing. Test the full span using Test/Port-wall.stl before committing to the complete base. All other R21 parts are unchanged.
 
 CAD checks cover nominal geometry. The actual connected module offsets, adhesive compression, underside parts, bank, OLED, plug fit, RF and sensor readings have not been physically verified.
 
 [Hirose connector dimensions](https://www.hirose.com/product/p/CL0242-0056-3-30) and [Renesas kit manual](https://www.renesas.com/en/document/mat/qc-bekitpoc2z-manual)
-
-
-
-
-
-

@@ -6,7 +6,7 @@
 
 **The pipe monitor reads 27 °C. Is that a fresh measurement?**
 
-A frozen display can hide a disconnected sensor or a replayed message. **ThermoSeal** compares pipe and air temperatures, sounds a local alarm and sends an authenticated reading over Wi-Fi. When the probe disconnects, the board sends a fault. When an old message returns, the receiver rejects it and keeps the last accepted reading.
+A frozen display can hide a disconnected sensor or a replayed message. **ThermoSeal** compares pipe and air temperatures, sounds a local alarm and sends an authenticated reading over Wi-Fi. When the probe circuit opens, the board sends a fault. When an old message returns, the receiver rejects it and keeps the last accepted reading.
 
 | 352 accepted | ≈ 2.75 s | 18 rejected |
 | :--- | :--- | :--- |
@@ -21,12 +21,12 @@ The [12-page report](H021/ThermoSeal-433.pdf), [measurement table](H021/evidence
   <img src="docs/figures/signal-path.gif" alt="N03 probe to Secure acquisition and HMAC, then the Non-Secure alarm and Wi-Fi application, followed by the Ubuntu receiver. The HS4001 supplies the Non-Secure application.">
 </picture>
 
-The **Renesas BGK-RA6E2** runs two applications on one Arm Cortex-M33. TrustZone separates the probe acquisition and authentication key from the code that handles the radio.
+The **Renesas BGK-RA6E2** runs two applications on one Arm Cortex-M33. TrustZone separates probe acquisition and the authentication key from the radio code. The board makes the local alarm decision. An Ubuntu laptop verifies and displays records over a local hotspot. No cloud service is involved.
 
 1. **Measure.** Two ADC inputs read the passive thermistor divider. The Secure application captures 96 sample pairs, or reports a failed acquisition.
 2. **Authenticate.** Secure firmware adds a boot ID and sequence number, then computes an HMAC-SHA256 tag. A narrow gateway passes the completed record to the Non-Secure application.
 3. **Warn locally.** The board compares the probe with the HS4001 air temperature. A difference of 3 °C triggers a warning and 8 °C triggers an alarm. The buzzer runs before the DA16600 attempts transmission.
-4. **Verify.** The receiver checks the tag and session history before updating the display. A valid fault clears the probe value. A rejected message leaves the last accepted value intact.
+4. **Verify on Ubuntu.** The receiver checks the tag and session history, recomputes the thermal verdict from accepted samples and logs the result. The optional warming check runs here. A valid fault clears the probe value. A rejection leaves the last accepted value intact.
 
 [Block diagram](H021/architecture.png) · [Circuit schematic](H021/divider.png) · [Firmware and receiver](H021/README.md) · [Static signal path](docs/figures/signal-path.png)
 
@@ -51,7 +51,7 @@ In [nine offline checks](docs/offline-checks.txt), the receiver rejected a dupli
 
 The **R22 dashboard** above replays an earlier H017 probe experiment. Its 50 Hz label describes ADC sampling. The H021 wireless prototype sends one normal report about every 2.75 seconds. The [analysis view](H021/R22-analysis.png) shows the open circuit at trial 6 and recovery at trial 7.
 
-[Full dashboard analysis](H021/R22-analysis.png) · [Recorded 3D tour](rev05/cinema/Tour.mp4) · [H021 receiver with synthetic packets](H021/preview.png)
+[Full dashboard analysis](H021/R22-analysis.png) · [Historical CAD tour](rev05/cinema/Tour.mp4) · [H021 receiver with synthetic packets](H021/preview.png)
 
 ## Where it could be used
 
@@ -78,7 +78,7 @@ The team demonstrated a **power-bank-operated breadboard prototype**. The R22 en
 | Evidence | [Results guide](docs/README.md) · [Selected hardware readings](H021/evidence.csv) · [Software checks](docs/offline-checks.txt) |
 | Implementation | [H021 Rev 2](H021/README.md) · [Secure firmware](H021/firmware_s/src/demo_secure.c) · [Non-Secure application](H021/firmware_ns/src/demo_headers/demo_ns.inc) · [Receiver](H021/host/h021_authenticated_receiver.py) |
 | Mechanical design | [Assembly guide](hardware/R22/Guide.md) · [Print files](hardware/R22/Individual/) · [Component placement](hardware/R22/Placement.png) |
-| Design history | [Original proposal](VLSID_Report.pdf) · [H017 measurements](rev05/stage3a/results.csv) · [Earlier milestones](HISTORY.md) |
+| Design history | [How the design changed](docs/README.md#how-the-design-changed) · [Earlier H017 measurements](rev05/stage3a/results.csv) |
 
 **Team Hexenzirkel** · Chennai Institute of Technology<br>
 F Mohamed Zayn Ismail, Rohan Kishore P, Shathish K and Aswin Annamalai M

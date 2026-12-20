@@ -8,7 +8,7 @@ The [3D inspection dashboard](cinema/Cinema.html) is the active preview. The [or
 
 ![Inspection dashboard](cinema/Exterior.png)
 
-[Zoom and pan](cinema/Inspection.png) · [Diagnostics](cinema/Diagnostics.png) · [Mobile](cinema/Mobile.png) · [Historical tour](cinema/Tour.mp4) · [Shooting script](stage3a/media/Script.pdf) · [Cinema shot changes](FILMING.md)
+[Zoom and pan](cinema/Inspection.png) · [Diagnostics](cinema/Diagnostics.png) · [Mobile](cinema/Mobile.png) · [Historical tour](cinema/Tour.mp4)
 
 ## Rebuild the dashboard
 
@@ -35,14 +35,6 @@ python verify_zoom.py
 
 The first test covers 3D and fallback modes, mobile widths, the evidence panel and CSV export. The second checks 72 sample positions across nine recordings, zoom, pan and reset. To re-record the tour install imageio-ffmpeg and run capture.py in the cinema folder. Review motion, labels and viewport cropping before using it in the video.
 
-## Hardware and presentation
+## Hardware revisions
 
-Use only [the Stage 3A carrier and mechanical drawings](stage3a/hardware/Assembly.md) for the next design review. The [schematic](stage3a/hardware/path.svg) is functional. The buffer pinout still needs verification. Run stage3a/hardware/make.py with trimesh, manifold3d and numpy to rebuild STL and SVG outputs from the tracked Rev04 source. Run these optional commands from the repo root with Blender 5.3 on PATH to rebuild the model and browser geometry. They regenerate outputs, so use a clean branch.
-
-```sh
-blender -b --disable-autoexec thermoseal/exhibit/Rev04/ThermoSeal-Pipe-Monitor-Rev04.blend --python rev05/stage3a/hardware/scene.py
-blender -b --disable-autoexec rev05/stage3a/hardware/ThermoSeal-Rev05-H017.blend --python rev05/cinema/mesh.py
-```
-
-Then rerun the dashboard build. The Rev05 case and buffer deck passed digital mesh checks. Board positions are approximate. The Rev04 concept and original pin proposals are historical. Do not transplant old standalone firmware into the H017 target.
-
+Use the [R22 drawings](../hardware/R22/README.md) for the proposed enclosure and the [H021 circuit](../H021/divider.png) for the working breadboard. The recorded H017 signal came from an earlier fixture. Its excitation trace does not describe the current passive circuit.
