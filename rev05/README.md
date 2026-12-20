@@ -1,3 +1,5 @@
+> **Historical notes.** See the [20 December H021 Rev 2 handoff](../H021/README.md) for the current circuit, dashboard and tests. The steps below describe earlier revisions.
+
 # R22 dashboard and Stage 3A recordings
 
 Start with the [current handoff](../RESUME.md). The [3D inspection dashboard](cinema/Cinema.html) is the active preview. The [original signal viewer](stage3a/Preview.html) is the fallback. Both run offline with the same 13,500 pairs. Open the files locally after cloning. No server or board is needed.
@@ -41,3 +43,4 @@ blender -b --disable-autoexec rev05/stage3a/hardware/ThermoSeal-Rev05-H017.blend
 ```
 
 Then rerun the dashboard build. The Rev05 case and buffer deck passed digital mesh checks. Board positions are approximate. The Rev04 concept and original pin proposals are historical. Do not transplant old standalone firmware into the H017 target.
+

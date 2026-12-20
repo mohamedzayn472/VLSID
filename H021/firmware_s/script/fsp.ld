@@ -1,0 +1,2 @@
+INCLUDE demo_memory_regions.ld
+INCLUDE thermoseal_opta_tz.ld

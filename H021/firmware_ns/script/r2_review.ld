@@ -1,0 +1,6 @@
+EXTERN(g_env_i2c0_cfg g_net_uart9_cfg)
+ASSERT(__exidx_end <= 0xC000, "H021 exceeds the 48 KiB window")
+ASSERT(__init_array_start == __init_array_end, "Review new constructors before using this C-only profile")
+ASSERT(__fini_array_start == __fini_array_end, "Unexpected destructors")
+EXTERN(g_demo_challenge g_demo_trigger g_demo_gateway_version g_demo_last_status)
+EXTERN(g_r2_net_arm g_r2_peer_ip g_r2_peer_port g_r2_env_status g_r2_usb_status g_r2_net_status)

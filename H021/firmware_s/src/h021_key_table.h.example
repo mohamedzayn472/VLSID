@@ -1,0 +1,6 @@
+/* Example placeholder. Generate actual h021_key_table.h at build time via build_h021.py --key-file <path> */
+#ifndef H021_KEY_TABLE_H
+#define H021_KEY_TABLE_H
+#include <stdint.h>
+static const uint8_t g_h021_hmac_key[32] = { 0 };
+#endif

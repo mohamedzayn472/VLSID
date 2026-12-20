@@ -1,3 +1,5 @@
+> **Historical notes.** See the [20 December H021 Rev 2 handoff](../../H021/README.md) for the current circuit, dashboard and tests. The steps below describe earlier revisions.
+
 # ThermoSeal: project checkpoint and resume guide
 
 **15 December 2026.** See [the current checkpoint and task order](../../RESUME.md) before using the earlier material below. H017 Stage 3A is complete. H018 remains offline. Do not follow an older board sequence as current authorization.
@@ -100,3 +102,4 @@ Paths below are artifact IDs or filenames relative to the owner’s **local vali
 | H-017 board-only PASS | [Build identity, verified results and artifact SHA-256](h017-first-fixed-resistor-capture/BOARD_ONLY_RESULT.md). |
 
 Future handoffs: append a dated gate or workstream result with the build ID, evidence class, pass/fail and denominator, archive reference, first unresolved gate and owner. Update the README and linked issue in the same pass. Preserve older evidence instead of replacing it with a later claim.
+

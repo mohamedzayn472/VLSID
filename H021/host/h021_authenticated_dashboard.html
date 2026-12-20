@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ThermoSeal H021 — Authenticated Standalone Telemetry</title>
+<style>
+  :root {
+    --bg: #0F172A;
+    --primary: #1E293B;
+    --secondary: #334155;
+    --card: #1B2336;
+    --muted: #272F42;
+    --fg: #F8FAFC;
+    --muted-fg: #94A3B8;
+    --border: #475569;
+    --accent: #22C55E;
+    --warn: #F59E0B;
+    --danger: #EF4444;
+    --info: #38BDF8;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--sans);
+    line-height: 1.45;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 20px; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 16px 20px; border-radius: 12px;
+    background: rgba(30, 41, 59, 0.85); border: 1px solid var(--border);
+    margin-bottom: 18px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .brand h1 { margin: 0; font-size: 1.25rem; font-weight: 700; letter-spacing: 0.01em; }
+  .brand p { margin: 0; font-size: 0.82rem; color: var(--muted-fg); }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px; border-radius: 999px; font-size: 0.78rem; font-weight: 700;
+    font-family: var(--mono); border: 1px solid var(--border); background: var(--muted);
+    white-space: nowrap;
+  }
+  .b-ok { background: rgba(34,197,94,0.16); color: #86EFAC; border-color: rgba(34,197,94,0.5); }
+  .b-warn { background: rgba(245,158,11,0.16); color: #FDE68A; border-color: rgba(245,158,11,0.5); }
+  .b-danger { background: rgba(239,68,68,0.18); color: #FCA5A5; border-color: rgba(239,68,68,0.6); }
+  .b-info { background: rgba(56,189,248,0.15); color: #BAE6FD; border-color: rgba(56,189,248,0.45); }
+
+  .grid-4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; margin-bottom: 18px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+  }
+  .card h2 {
+    margin: 0 0 12px 0; font-size: 0.92rem; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--muted-fg); display: flex; align-items: center; gap: 8px;
+  }
+  .kpi { font-size: 1.65rem; font-weight: 700; font-family: var(--mono); margin: 4px 0; }
+  .sub { font-size: 0.8rem; color: var(--muted-fg); font-family: var(--mono); }
+  .kv-list { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; font-size: 0.86rem; }
+  .kv-k { color: var(--muted-fg); }
+  .kv-v { font-family: var(--mono); font-weight: 600; text-align: right; }
+
+  .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+  button {
+    cursor: pointer; border-radius: 8px; padding: 8px 14px; font-weight: 600;
+    font-size: 0.84rem; border: 1px solid var(--border); background: var(--secondary); color: var(--fg);
+    transition: background 150ms ease, border-color 150ms ease;
+  }
+  button:hover { background: #475569; }
+  button:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+  button.primary { background: var(--accent); color: #0F172A; border-color: var(--accent); }
+  button.primary:hover { background: #16A34A; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; font-family: var(--mono); }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid rgba(71,85,105,0.5); }
+  th { color: var(--muted-fg); font-weight: 600; }
+  .chart-box { width: 100%; height: 210px; background: #0B1222; border: 1px solid var(--border); border-radius: 8px; padding: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#22C55E" stroke-width="2" aria-hidden="true">
+        <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z"/>
+        <path d="M9 12l2 2 4-4"/>
+      </svg>
+      <div>
+        <h1>ThermoSeal H021 — TrustZone Authenticated Telemetry</h1>
+        <p>Renesas RA6E2 Secure HMAC-SHA256 • Replay checks and warming screen • VLSID 2027</p>
+      </div>
+    </div>
+    <div class="badges">
+      <span id="badge-auth" class="badge b-info">WAITING</span>
+      <span id="badge-comm" class="badge b-info">WAITING</span>
+      <span id="badge-verdict" class="badge b-info">WAITING</span>
+      <span id="badge-health" class="badge b-info">WAITING</span>
+    </div>
+  </header>
+  <p>H021 Rev 2 · Normal reports ≈ 2.75 s · Stale after 12 s · TrustZone runtime attestation unavailable</p>
+
+  <section class="grid-4" aria-label="Primary Telemetry Metrics">
+    <div class="card">
+      <h2>Last accepted probe</h2>
+      <div id="val-ntc" class="kpi">-- °C</div>
+      <div id="val-rntc" class="sub">R_NTC: -- Ω</div>
+    </div>
+    <div class="card">
+      <h2>HS4001 Ambient &amp; RH</h2>
+      <div id="val-amb" class="kpi">-- °C</div>
+      <div id="val-rh" class="sub">RH: -- %</div>
+    </div>
+    <div class="card">
+      <h2>Thermal Delta (NTC - Amb)</h2>
+      <div id="val-delta" class="kpi">-- °C</div>
+      <div id="val-led" class="sub">Secure alarm flag: --</div>
+    </div>
+    <div class="card">
+      <h2>Security Counters</h2>
+      <div id="val-accepted" class="kpi">0 Accepted</div>
+      <div id="val-rejected" class="sub">0 Rejected | 0 Replays | 0 AuthFail</div>
+    </div>
+  </section>
+
+  <section class="card" style="margin-bottom:18px">
+    <h2>R22 assembly model · CAD only · physical fit pending</h2>
+    <iframe title="Interactive R22 enclosure" src="/assembly" style="width:100%;height:490px;border:0"></iframe>
+  </section>
+  <section class="grid-2">
+    <div class="card">
+      <h2>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+        Latest packet checks and last accepted identity
+      </h2>
+      <div class="kv-list">
+        <span class="kv-k">Accepted device ID</span><span id="sec-dev" class="kv-v">--</span>
+        <span class="kv-k">Accepted boot ID</span><span id="sec-boot" class="kv-v">--</span>
+        <span class="kv-k">Sequence Number</span><span id="sec-seq" class="kv-v">0</span>
+        <span class="kv-k">Authentication Status</span><span id="sec-auth" class="kv-v">WAITING</span>
+        <span class="kv-k">HMAC-SHA256 Verification</span><span id="sec-hmac" class="kv-v">PENDING</span>
+        <span class="kv-k">Freshness / Replay Check</span><span id="sec-fresh" class="kv-v">PENDING</span>
+        <span class="kv-k">Last Valid Report Time</span><span id="sec-time" class="kv-v">--</span>
+        <span class="kv-k">Communication Status</span><span id="sec-comm" class="kv-v">WAITING</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Live Trusted Temperature Curve &amp; Substitution Screening</h2>
+      <div class="chart-box">
+        <svg id="chart" viewBox="0 0 600 190" width="100%" height="100%" role="img" aria-label="Trusted temperature chart"></svg>
+      </div>
+      <div class="btn-row">
+        <button class="primary" onclick="postAction('/api/warming/start')">Start Warming Challenge</button>
+        <button onclick="postAction('/api/warming/reset')">Reset Warming Screen</button>
+        <span id="warm-status" class="badge b-info">WARMING_UNCONFIRMED</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>
+      </svg>
+      Rejected Security Events (Never Overwrite Trusted Readings)
+    </h2>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr><th>Time</th><th>Status</th><th>Frame</th><th>Boot Session</th><th>Seq</th><th>Reason</th></tr>
+        </thead>
+        <tbody id="rej-body">
+          <tr><td colspan="6" style="color:var(--muted-fg);">No rejected security events recorded.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+
+<script>
+function badgeClass(val) {
+  if (val === 'AUTHENTICATED' || val === 'NORMAL' || val === 'ONLINE' || val === 'SENSOR_RESPONSIVE') return 'badge b-ok';
+  if (val === 'THERMAL_WARNING' || val === 'MOISTURE_WARNING' || val === 'STALE_DATA' || val === 'WARMING_IN_PROGRESS') return 'badge b-warn';
+  if (val === 'REPLAY_DETECTED' || val === 'HMAC_MISMATCH' || val === 'AUTHENTICATION_FAILED' || val === 'SENSOR_FAULT' || val === 'ALARM' || val === 'SUBSTITUTION_SUSPECTED') return 'badge b-danger';
+  return 'badge b-info';
+}
+
+function setBadge(id, text) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = badgeClass(text);
+}
+
+async function postAction(url) {
+  await fetch(url, { method: 'POST' });
+  await refresh();
+}
+
+function drawChart(history) {
+  const svg = document.getElementById('chart');
+  const pts = history.filter(h => h.ntc_c !== null && h.ntc_c !== undefined);
+  if (pts.length < 2) {
+    svg.innerHTML = '<text x="300" y="95" fill="#94A3B8" text-anchor="middle" font-size="13" font-family="monospace">Waiting for >= 2 authenticated TSA2 samples...</text>';
+    return;
+  }
+  const vals = pts.map(p => p.ntc_c);
+  const lo = Math.min(...vals, 20) - 1;
+  const hi = Math.max(...vals, 30) + 1;
+  const span = (hi - lo) || 1;
+  const poly = pts.map((p, i) => {
+    const x = 20 + (i / (pts.length - 1)) * 560;
+    const y = 170 - ((p.ntc_c - lo) / span) * 150;
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  }).join(' ');
+  svg.innerHTML = `
+    <polyline fill="none" stroke="#22C55E" stroke-width="2.5" points="${poly}" />
+    <text x="10" y="18" fill="#94A3B8" font-size="11" font-family="monospace">max ${hi.toFixed(1)} C</text>
+    <text x="10" y="184" fill="#94A3B8" font-size="11" font-family="monospace">min ${lo.toFixed(1)} C</text>
+  `;
+}
+
+async function refresh() {
+  try {
+    const res = await fetch('/api/status');
+    const d = await res.json();
+    const t = d.trusted || {};
+
+    setBadge('badge-auth', d.auth_status);
+    setBadge('badge-comm', d.communication_status);
+    setBadge('badge-verdict', t.thermal_verdict || 'WAITING');
+    setBadge('badge-health', t.sensor_health || 'WAITING');
+
+    document.getElementById('val-ntc').textContent = t.ntc_c !== null && t.ntc_c !== undefined ? `${t.ntc_c.toFixed(3)} °C` : 'UNAVAILABLE';
+    document.getElementById('val-rntc').textContent = t.r_ntc_ohm ? `R_NTC: ${t.r_ntc_ohm} Ω (${t.kind})` : `R_NTC: -- (${t.kind || '--'})`;
+    document.getElementById('val-amb').textContent = t.ambient_c !== null && t.ambient_c !== undefined ? `${t.ambient_c.toFixed(3)} °C` : 'INVALID';
+    document.getElementById('val-rh').textContent = t.rh_pct !== null && t.rh_pct !== undefined ? `RH: ${t.rh_pct.toFixed(3)} %` : 'RH: INVALID';
+    document.getElementById('val-delta').textContent = t.delta_c !== null && t.delta_c !== undefined ? `${t.delta_c >= 0 ? '+' : ''}${t.delta_c.toFixed(3)} °C` : '-- °C';
+    document.getElementById('val-led').textContent = `Secure alarm flag: ${t.secure_alarm_led ? 'SET' : 'OFF'}`;
+
+    document.getElementById('val-accepted').textContent = `${d.accepted_count} Accepted`;
+    document.getElementById('val-rejected').textContent = `${d.rejected_count} Rejected | ${d.replay_count} Replays | ${d.auth_failure_count} AuthFail`;
+
+    document.getElementById('sec-dev').textContent = t.device_id || '--';
+    document.getElementById('sec-boot').textContent = t.boot_id || '--';
+    document.getElementById('sec-seq').textContent = String(t.seq ?? 0);
+    document.getElementById('sec-auth').textContent = d.auth_status;
+    document.getElementById('sec-hmac').textContent = d.hmac_result;
+    document.getElementById('sec-fresh').textContent = d.freshness_result;
+    document.getElementById('sec-time').textContent = d.last_valid_time_str || '--';
+    document.getElementById('sec-comm').textContent = d.communication_status;
+
+    setBadge('warm-status', (d.warming_challenge && d.warming_challenge.status) || 'WARMING_UNCONFIRMED');
+    drawChart(d.history || []);
+
+    const tbody = document.getElementById('rej-body');
+    const rej = d.rejected_events || [];
+    if (!rej.length) {
+      tbody.innerHTML = '<tr><td colspan="6" style="color:var(--muted-fg);">No rejected security events recorded.</td></tr>';
+    } else {
+      tbody.innerHTML = rej.map(e => `
+        <tr>
+          <td>${e.time_str}</td>
+          <td><span class="${badgeClass(e.status)}">${e.status}</span></td>
+          <td>${e.kind}</td>
+          <td>${e.boot_id}</td>
+          <td>${e.seq ?? '--'}</td>
+          <td>${e.reason}</td>
+        </tr>
+      `).join('');
+    }
+  } catch (err) {
+    setBadge('badge-comm', 'STALE_DATA');
+  }
+}
+
+refresh();
+setInterval(refresh, 1500);
+</script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+condition,frame,sequence,resistance_ohm,probe_or_equivalent_C,ambient_C,delta_C,relative_humidity_pct,verdict
+open_probe,TSF2,,,,27.34,,60.3,SENSOR_FAULT
+N03_rest,TSA2,,4497,27.563,27.42,0.143,61.0,NORMAL
+N03_warming,TSA2,43,3880,30.907,27.438,3.469,,THERMAL_WARNING
+N03_warming,TSA2,48,3861,31.031,27.478,3.553,,THERMAL_WARNING
+N03_cooling,TSA2,49,4045,29.867,27.529,2.338,,NORMAL
+parallel_resistors,TSA2,,2345,43.207,27.539,15.668,62.7,ALARM
+N03_restored,TSA2,,4470,27.701,27.61,0.091,62.0,NORMAL

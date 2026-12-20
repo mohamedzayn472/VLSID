@@ -1,3 +1,5 @@
+> **Historical notes.** See the [20 December H021 Rev 2 handoff](H021/README.md) for the current circuit, dashboard and tests. The steps below describe earlier revisions.
+
 # ThermoSeal · VLSID 2027 Design Contest
 
 ## R22 enclosure and dashboard · 19 December 2026
@@ -74,3 +76,4 @@ For authorized target work follow the README inside the private handoff. Run che
 ## Working on a new machine
 
 [Rev05 development guide](rev05/README.md) covers reproducible builds. Create a fresh feature branch for changes. Preserve current main and the teammate’s branch. Check the actual remote status and the board owner's latest report at every handoff. Update this file, the project ledger and test outcome with each substantive milestone.
+
