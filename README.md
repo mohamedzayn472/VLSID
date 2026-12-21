@@ -12,7 +12,9 @@ A frozen display can hide a disconnected sensor or a replayed message. **ThermoS
 | :--- | :--- | :--- |
 | 119 readings and 233 faults over four sessions | Normal update interval, down from ≈ 50 s | A restart reused a retired boot ID |
 
-The [14-page report](H021/ThermoSeal-433.pdf), [measurement table](H021/evidence.csv) and [dashboard captures](docs/README.md#dashboard-views) can all be read here without a board or software installation.
+The [15-page report](H021/ThermoSeal-433.pdf), [measurement table](H021/evidence.csv) and [dashboard captures](docs/README.md#dashboard-views) can all be read here without a board or software installation.
+
+**21 December · [Soldered prototype results](docs/zero-pcb.md)** — A fixed resistor passed as a plausible 26.763 °C reading. Opening the circuit produced an authenticated fault and an audible indication. The genuine thermistor trials below used the breadboard.
 
 ## Architecture
 
@@ -30,7 +32,7 @@ The **Renesas BGK-RA6E2** runs two applications on one Arm Cortex-M33. TrustZone
 
 [Block diagram](H021/architecture.png) · [Circuit schematic](H021/divider.png) · [Firmware and receiver](H021/README.md) · [Static signal path](docs/figures/signal-path.png)
 
-## What happened on the bench
+## Breadboard results · 20 December
 
 | Trial | Measured outcome |
 | --- | --- |
@@ -61,7 +63,7 @@ The **R22 dashboard** above replays an earlier H017 probe experiment. Its 50 Hz 
 
 ## What comes next
 
-The team demonstrated a **power-bank-operated breadboard prototype**. The R22 enclosure is a CAD design. Physical fit, perfboard operation and calibrated accuracy remain open.
+The team demonstrated a **power-bank-operated breadboard prototype**. The R22 enclosure is a CAD design. Initial soldered-board tests passed. Enclosure fit, N03 operation on that board and calibration remain open.
 
 | Priority | Next experiment |
 | --- | --- |
@@ -74,7 +76,7 @@ The team demonstrated a **power-bank-operated breadboard prototype**. The R22 en
 
 | Material | Where to look |
 | --- | --- |
-| Final contest report | [Design and circuit, pp. 4–8 · Tests and results, pp. 9–13 · Conclusion and sources, p. 14](H021/ThermoSeal-433.pdf) |
+| Final contest report | [Design and circuit, pp. 4–8 · Tests and results, pp. 9–14 · Conclusion and sources, p. 15](H021/ThermoSeal-433.pdf) |
 | Evidence | [Results guide](docs/README.md) · [Selected hardware readings](H021/evidence.csv) · [Software checks](docs/offline-checks.txt) |
 | Implementation | [H021 Rev 2](H021/README.md) · [Secure firmware](H021/firmware_s/src/demo_secure.c) · [Non-Secure application](H021/firmware_ns/src/demo_headers/demo_ns.inc) · [Receiver](H021/host/h021_authenticated_receiver.py) |
 | Mechanical design | [Assembly guide](hardware/R22/Guide.md) · [Print files](hardware/R22/Individual/) · [Component placement](hardware/R22/Placement.png) |

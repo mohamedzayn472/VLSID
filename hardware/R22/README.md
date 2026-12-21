@@ -1,5 +1,7 @@
 # ThermoSeal R22
 
+[21 December � Soldered zero PCB tests and outstanding checks](../../docs/zero-pcb.md)
+
 [Project overview](../../README.md) · [Contest report](../../H021/ThermoSeal-433.pdf) · [H021 results](../../docs/README.md)
 
 The views below are design renders. The team tested the electronics on a breadboard.

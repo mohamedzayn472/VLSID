@@ -1,5 +1,7 @@
 # ThermoSeal experimental results
 
+[21 December � Soldered zero PCB tests and outstanding checks](zero-pcb.md)
+
 [Project overview](../README.md) · [Design report](../H021/ThermoSeal-433.pdf) · [Bench readings](../H021/evidence.csv) · [Software test output](offline-checks.txt)
 
 The hardware results below come from the team's 20 December 2026 bench handoff, sections 23–27. The CSV contains selected readings. Session totals come from the team's summary of the Ubuntu log. The public repository excludes raw private logs, keys and flash images.
