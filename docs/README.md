@@ -64,7 +64,7 @@ The normal reporting rate improved by about **18.2Ã—**. These are intervals b
 
 ## How the design changed
 
-The [original proposal](https://github.com/mohamedzayn472/VLSID/blob/330861bf1c6b8631dd88d94acb3f20531cee373c/VLSID_Report.pdf) asked whether changing the electrical excitation could help identify the thermistor. The team recorded three cycles on each of three labelled probes. A nearest-mean comparison separated those nine recordings within that small set. It did not establish how an unknown substitute would behave.
+The team recorded three cycles on each of three labelled probes. A nearest-mean comparison separated those nine recordings within that small set. It did not establish how an unknown substitute would behave.
 
 The final H021 demonstration uses a fixed rail and passive divider. It detects an open circuit and authenticates the resulting fault or measurement record. A fixed resistor can still imitate the expected voltage. The optional warming check needs a known heat stimulus and cannot prove probe identity.
 
@@ -79,10 +79,12 @@ The power bank supplies the board. The laptop provides the hotspot. No external 
 
 ## Dashboard views
 
-**Assembly and probe trace.** The [overview](figures/dashboard.jpg) shows the original R22 dashboard with recorded H017 N03 data. Its 3D view represents the proposed mount. The [archived measurements](../rev05/stage3a/results.csv) predate the current passive circuit.
+The **live R22 dashboard** shows a verified, fresh reading at sequence 40. The probe estimate was **26.768 °C**, just **0.60 °C** above ambient. The temperature rose and fell as resistance moved in the opposite direction.
 
-**Monitoring and fault analysis.** In the replay below, trial 6 is the open circuit and trial 7 restores the probe. The archive lacks ambient and humidity readings. Blank plots preserve those gaps. Select the image to inspect the complete timeline.
+<p align="center"><a href="../H021/R22-live.png"><img src="../H021/R22-live.png" width="640" alt="Live R22 dashboard with verification status, replay history, thermal and humidity plots, resistance and fault timeline"></a></p>
 
-<p align="center"><a href="../H021/R22-analysis.png"><img src="../H021/R22-analysis.png" width="560" alt="Original R22 replay with temperature and resistance plots, archived ADC traces and seven recorded events"></a></p>
+[Open the full-resolution capture](../H021/R22-live.png) · 21 December 2026
+
+The latest packet passed verification. The history shows 221 accepted records and 1,673 replay rejections. These counters belong to this capture and are separate from the four breadboard sessions above.
 
 **Authentication preview.** The [H021 preview](../H021/preview.png) is an isolated simulation. The first copy of each sample updates the display. The duplicate increments the replay counter. This view illustrates why a valid tag and a freshness failure can appear together.

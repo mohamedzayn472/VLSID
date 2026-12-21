@@ -4,7 +4,11 @@
 
 [Project overview](../../README.md) Â· [Contest report](../../H021/ThermoSeal-433.pdf) Â· [H021 results](../../docs/README.md)
 
-The views below are design renders. The team tested the electronics on a breadboard.
+![Assembled ThermoSeal prototype](../../docs/figures/prototype-assembly.jpg)
+
+[Top view](../../docs/figures/prototype-top.jpg) · [Front view](../../docs/figures/prototype-front.jpg)
+
+## CAD reference
 
 ![R22 enclosure concept](Product.png)
 
@@ -22,6 +26,6 @@ Alternatively use [Plate 1](R22-Plate-1.3mf) and [Plate 2](R22-Plate-2.3mf) once
 
 ## Verification status
 
-[CAD checks](checks.txt) passed for the nominal bank, board positions, jumper access and plug paths. The base print report is pending. Confirm the attached PMOD offsets, real plugs, adhesive thickness, solder clearance and sensor readings before final assembly. The project moved from a separate tray to an internal bank, then to direct PMOD mounting, raised rails and the continuous side opening. The circuit recheck and zero PCB soldering are separate milestones.
+[CAD checks](checks.txt) passed for the nominal bank, board positions, jumper access and plug paths. The assembled unit uses a lower bay for the power bank and an upper deck for the sensing circuit. The project moved from a separate tray to an internal bank, then to direct PMOD mounting, raised rails and the continuous side opening.
 
 [Assembly guide](Guide.md) Â· [Full-size templates](R22-dimensioned-sketch.pdf) Â· [Blender model](ThermoSeal-R22.blend) Â· [Stand layout](Under-boards.png)

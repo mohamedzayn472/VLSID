@@ -1,6 +1,6 @@
 # ThermoSeal inspection preview
 
-Open Cinema.html directly. It contains the model, controls and all nine Stage 3A recordings. The Tour button shows R22. Tour.mp4, Diagnostics.png and Inspection.png are historical. Monitoring opens the separate bench console. Local files support replay and import. Live telemetry needs the monitor server and /data. The 3D view uses recorded drive values. Physical fit is pending.
+Open Cinema.html directly. It contains the model, controls and all nine Stage 3A recordings. The Tour button shows R22. Tour.mp4, Diagnostics.png and Inspection.png are historical. Monitoring opens the separate bench console. Local files support replay and import. Live telemetry needs the monitor server and /data. The 3D view uses recorded drive values. See the [assembled unit](../../hardware/R22/README.md) for the physical layout.
 
 ## Inspect
 

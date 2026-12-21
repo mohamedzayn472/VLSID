@@ -37,4 +37,4 @@ The first test covers 3D and fallback modes, mobile widths, the evidence panel a
 
 ## Hardware revisions
 
-Use the [R22 drawings](../hardware/R22/README.md) for the proposed enclosure and the [H021 circuit](../H021/divider.png) for the working breadboard. The recorded H017 signal came from an earlier fixture. Its excitation trace does not describe the current passive circuit.
+Use the [R22 drawings](../hardware/R22/README.md) for the enclosure design and the [H021 circuit](../H021/divider.png) for the working breadboard. The recorded H017 signal came from an earlier fixture. Its excitation trace does not describe the current passive circuit.

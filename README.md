@@ -1,4 +1,14 @@
-![ThermoSeal — authenticated thermal monitoring and sensor fault detection. Team Hexenzirkel, VLSID 2027 entry 433. Proposed R22 enclosure.](docs/figures/cover.jpg)
+<h1 align="center">ThermoSeal</h1>
+<p align="center"><strong>Authenticated thermal monitoring and sensor fault detection</strong><br>
+Team Hexenzirkel · VLSID 2027 Design Contest · Entry 433</p>
+
+<p align="center">
+<a href="docs/figures/prototype-assembly.jpg"><img src="docs/figures/prototype-assembly.jpg" height="340" alt="Pipe clamps and assembled ThermoSeal unit"></a>
+<a href="docs/figures/prototype-top.jpg"><img src="docs/figures/prototype-top.jpg" height="340" alt="RA6E2, sensor circuit and buzzer from above"></a>
+<a href="docs/figures/prototype-front.jpg"><img src="docs/figures/prototype-front.jpg" height="340" alt="Front view showing the power bank below the board"></a>
+</p>
+<p align="center"><em>Assembled prototype · Soldered sensor circuit and RA6E2 · Power bank beneath the deck</em></p>
+
 
 <p align="center">
   <a href="H021/ThermoSeal-433.pdf"><strong>Report PDF</strong></a>　 · 　<a href="#architecture">Architecture</a>　 · 　<a href="docs/README.md">Results</a>　 · 　<a href="#dashboard">Dashboard</a>　 · 　<a href="hardware/R22/README.md">Enclosure</a>
@@ -49,11 +59,13 @@ In [nine offline checks](docs/offline-checks.txt), the receiver rejected a dupli
 
 ## Dashboard
 
-[![R22 dashboard analysis showing temperature, resistance, ADC traces and the fault timeline](H021/R22-analysis.png)](H021/R22-analysis.png)
+The **live R22 dashboard** shows a verified, fresh reading at sequence 40. The probe estimate was **26.768 °C**, just **0.60 °C** above ambient. The temperature rose and fell as resistance moved in the opposite direction.
 
-The **R22 dashboard** above replays an earlier H017 probe experiment. Its 50 Hz label describes ADC sampling. The H021 wireless prototype sends one normal report about every 2.75 seconds. The [analysis view](H021/R22-analysis.png) shows the open circuit at trial 6 and recovery at trial 7.
+<p align="center"><a href="H021/R22-live.png"><img src="H021/R22-live.png" width="640" alt="Live R22 dashboard with verification status, replay history, thermal and humidity plots, resistance and fault timeline"></a></p>
 
-[Dashboard overview](docs/figures/dashboard.jpg) · [Historical CAD tour](rev05/cinema/Tour.mp4) · [H021 receiver with synthetic packets](H021/preview.png)
+[Open the full-resolution capture](H021/R22-live.png) · 21 December 2026
+
+The latest packet passed verification. The history shows 221 accepted records and 1,673 replay rejections. These counters belong to this capture and are separate from the four breadboard sessions above.
 
 ## Where it could be used
 
@@ -63,14 +75,14 @@ The **R22 dashboard** above replays an earlier H017 probe experiment. Its 50 Hz 
 
 ## What comes next
 
-The team demonstrated a **power-bank-operated breadboard prototype**. The R22 enclosure is a CAD design. Initial soldered-board tests passed. Enclosure fit, N03 operation on that board and calibration remain open.
+The assembled unit holds the pipe, soldered sensing circuit, RA6E2, buzzer and power bank in one enclosure. The soldered circuit passed fixed-resistor and open-input checks. The N03 warming measurements came from the breadboard.
 
 | Priority | Next experiment |
 | --- | --- |
 | Reliable restarts | Test a persistent boot counter across complete power loss and interrupted writes. Retain the receiver’s replay checks. |
 | Wi-Fi recovery | Start with the hotspot available, delayed and interrupted. Measure time to the first accepted frame and record where each failed connection stopped. |
 | Measurement quality | Compare N03 with a reference thermometer across temperatures and mounting positions. Test a loose contact and a fixed resistor under controlled warming. |
-| Mechanical integration | Check the [R22 drawings](hardware/R22/R22-dimensioned-sketch.pdf), cable clearance, probe contact and airflow. Repeat the breadboard trials after assembly. |
+| Mechanical integration | Check the [R22 drawings](hardware/R22/R22-dimensioned-sketch.pdf), cable clearance, probe contact and airflow. Repeat the N03 warming trials on the mounted unit. |
 
 ## Submission materials
 
