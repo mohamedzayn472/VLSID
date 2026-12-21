@@ -71,7 +71,7 @@ Open [the local preview](http://127.0.0.1:8091/). Each synthetic measurement arr
 
 ![Synthetic preview with the R22 enclosure](preview.png)
 
-The nine harness cases cover genuine data, duplicate, modification, two wrong-key cases, session change, recovery, authenticated faults and receiver restart. The two unittest suites run seven receiver and Rev 2 checks plus six profile checks. Test coverage overlaps. Hardware duplication on demand remains pending.
+The nine harness cases cover genuine data, duplicate, modification, two wrong-key cases, session change, recovery, authenticated faults and receiver restart. The two unittest suites run seven receiver and Rev 2 checks plus six profile checks. Test coverage overlaps. The [controlled receiver trials](../docs/final-results.md) separately used copies of genuine hardware records.
 
 ## Rebuild without programming
 

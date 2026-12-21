@@ -24,7 +24,7 @@ A frozen display can hide a disconnected sensor or a replayed message. **ThermoS
 
 The [15-page report](H021/ThermoSeal-433.pdf), [measurement table](H021/evidence.csv) and [dashboard captures](docs/README.md#dashboard-views) can all be read here without a board or software installation.
 
-**21 December · [Soldered prototype results](docs/zero-pcb.md)** — A fixed resistor passed as a plausible 26.763 °C reading. Opening the circuit produced an authenticated fault and an audible indication. The genuine thermistor trials below used the breadboard.
+**[Final results across 11 tests](docs/final-results.md)** · The [soldered prototype](docs/zero-pcb.md) reported two authenticated alarms during a resistor simulation. A manual warming challenge flagged the fixed resistor. The Ubuntu receiver rejected replayed and altered copies of genuine measurements, then accepted fresh readings.
 
 ## Architecture
 
@@ -51,7 +51,7 @@ The **Renesas BGK-RA6E2** runs two applications on one Arm Cortex-M33. TrustZone
 | Alarm simulation | Two parallel resistors measured 2,345 Ω, equivalent to 43.207 °C. The buzzer sounded for one second without heating the pipe. |
 | Power cycle | The board reused a retired boot ID. All 18 messages passed authentication but failed freshness, blocking new updates. |
 
-In [nine offline checks](docs/offline-checks.txt), the receiver rejected a duplicate, detected a changed message and accepted a later valid reading. The hardware restart above was accidental. A deliberate live duplicate test remains pending.
+In [nine offline checks](docs/offline-checks.txt), the receiver rejected a duplicate, detected a changed message and accepted a later valid reading. The hardware restart above was accidental. In a separate [controlled receiver trial](docs/final-results.md), the receiver accepted genuine record 3, rejected its duplicate and accepted records 4 and 5.
 
 **What the tag proves.** It protects the record against modification in transit. A fixed resistor or a loose probe can still produce a plausible temperature. The HS4001 readings enter through Non-Secure code, and the wireless payload is unencrypted.
 
