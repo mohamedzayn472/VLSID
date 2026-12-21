@@ -11,7 +11,7 @@ Team Hexenzirkel · VLSID 2027 Design Contest · Entry 433</p>
 
 
 <p align="center">
-  <a href="H021/ThermoSeal-433.pdf"><strong>Report PDF</strong></a>　 · 　<a href="#architecture">Architecture</a>　 · 　<a href="docs/README.md">Results</a>　 · 　<a href="#dashboard">Dashboard</a>　 · 　<a href="hardware/R22/README.md">Enclosure</a>
+  <a href="https://drive.google.com/file/d/1qF1B7W_JCO10MlShW7K6oJHw2NoJGZ0h/view"><strong>Watch demo</strong></a>　 · 　<a href="https://drive.google.com/file/d/1CWxfipRKTtU7UKYlIuOFQV3s-PvQSHNk/view"><strong>Read report (PDF)</strong></a>　 · 　<a href="#architecture">Architecture</a>　 · 　<a href="docs/README.md">Results</a>　 · 　<a href="#dashboard">Dashboard</a>　 · 　<a href="hardware/R22/README.md">Enclosure</a>
 </p>
 
 **The pipe monitor reads 27 °C. Is that a fresh measurement?**
@@ -88,7 +88,9 @@ The assembled unit holds the pipe, soldered sensing circuit, RA6E2, buzzer and p
 
 | Material | Where to look |
 | --- | --- |
-| Final contest report | [Design and circuit, pp. 4–8 · Tests and results, pp. 9–14 · Conclusion and sources, p. 15](H021/ThermoSeal-433.pdf) |
+| Demo video | [Watch the ThermoSeal demonstration on Google Drive (MP4)](https://drive.google.com/file/d/1qF1B7W_JCO10MlShW7K6oJHw2NoJGZ0h/view) |
+| Final contest report | [Read the submitted report on Google Drive (PDF)](https://drive.google.com/file/d/1CWxfipRKTtU7UKYlIuOFQV3s-PvQSHNk/view) |
+| Report in this repository | [Design and circuit, pp. 4–8 · Tests and results, pp. 9–14 · Conclusion and sources, p. 15](H021/ThermoSeal-433.pdf) |
 | Evidence | [Results guide](docs/README.md) · [Selected hardware readings](H021/evidence.csv) · [Software checks](docs/offline-checks.txt) |
 | Implementation | [H021 Rev 2](H021/README.md) · [Secure firmware](H021/firmware_s/src/demo_secure.c) · [Non-Secure application](H021/firmware_ns/src/demo_headers/demo_ns.inc) · [Receiver](H021/host/h021_authenticated_receiver.py) |
 | Mechanical design | [Assembly guide](hardware/R22/Guide.md) · [Print files](hardware/R22/Individual/) · [Component placement](hardware/R22/Placement.png) |
